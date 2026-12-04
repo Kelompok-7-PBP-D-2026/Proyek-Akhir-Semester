@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../config/api_config.dart';
 import 'donation.dart';
+import 'donation_form_input.dart';
 
 class DonationPage {
   const DonationPage({required this.items, required this.totalCount});
@@ -14,13 +15,95 @@ class DonationPage {
 
 /// Mengisolasi komunikasi HTTP modul Donasi dari kode tampilan.
 class DonationService {
-  DonationService({http.Client? client}) : _client = client ?? http.Client();
+  DonationService({http.Client? client, this.headersProvider})
+    : _client = client ?? http.Client();
 
   final http.Client _client;
 
-  Future<Donation> fetchDetail(int id) async {
+  /// Disediakan oleh integrasi autentikasi bersama; jangan menyimpan kredensial di sini.
+  final Future<Map<String, String>> Function()? headersProvider;
+
+  Uri _detailUri(int id) {
     final base = ApiConfig.donasi;
-    final uri = base.replace(path: '${base.path}$id/');
+    return base.replace(path: '${base.path}$id/');
+  }
+
+  Future<Donation> create(DonationFormInput input) =>
+      _write('POST', ApiConfig.donasi, input, 201);
+  Future<Donation> update(int id, DonationFormInput input) =>
+      _write('PATCH', _detailUri(id), input, 200);
+
+  Future<void> delete(int id) async {
+    final response = await _client
+        .delete(
+          _detailUri(id),
+          headers: {
+            'Accept': 'application/json',
+            ...?await headersProvider?.call(),
+          },
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 204) throw _writeError(response);
+  }
+
+  Future<Donation> _write(
+    String method,
+    Uri uri,
+    DonationFormInput input,
+    int expected,
+  ) async {
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      ...?await headersProvider?.call(),
+    };
+    final fields = input.toJson();
+    late final http.Response response;
+    if (input.photo != null) {
+      final request = http.MultipartRequest(method, uri)
+        ..headers.addAll(headers);
+      request.fields.addAll(
+        fields.map((key, value) => MapEntry(key, value.toString())),
+      );
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'foto',
+          input.photo!,
+          filename: input.photoName ?? 'foto.jpg',
+        ),
+      );
+      response = await http.Response.fromStream(
+        await _client.send(request).timeout(const Duration(seconds: 15)),
+      ).timeout(const Duration(seconds: 15));
+    } else {
+      headers['Content-Type'] = 'application/json';
+      final request = http.Request(method, uri)
+        ..headers.addAll(headers)
+        ..body = jsonEncode(fields);
+      response = await http.Response.fromStream(
+        await _client.send(request).timeout(const Duration(seconds: 15)),
+      ).timeout(const Duration(seconds: 15));
+    }
+    if (response.statusCode != expected) throw _writeError(response);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Format respons Donasi tidak dikenali.');
+    }
+    return Donation.fromJson(decoded);
+  }
+
+  DonationWriteException _writeError(http.Response response) {
+    Map<String, dynamic> errors = {};
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic>) errors = decoded;
+    } on FormatException {
+      /* Respons non-JSON tetap dilaporkan dengan kode HTTP. */
+    }
+    return DonationWriteException(response.statusCode, errors);
+  }
+
+  Future<Donation> fetchDetail(int id) async {
+    final uri = _detailUri(id);
     final response = await _client
         .get(uri, headers: const {'Accept': 'application/json'})
         .timeout(const Duration(seconds: 15));
@@ -39,19 +122,24 @@ class DonationService {
     String location = '',
     String time = '',
     String status = '',
+    bool mine = false,
   }) async {
     final parameters = <String, String>{
       if (query.isNotEmpty) 'q': query,
       if (location.isNotEmpty) 'lokasi': location,
       if (time.isNotEmpty) 'waktu': time,
       if (status.isNotEmpty) 'status': status,
+      if (mine) 'mine': '1',
     };
     final response = await _client
         .get(
           ApiConfig.donasi.replace(
             queryParameters: parameters.isEmpty ? null : parameters,
           ),
-          headers: const {'Accept': 'application/json'},
+          headers: {
+            'Accept': 'application/json',
+            if (mine) ...?await headersProvider?.call(),
+          },
         )
         .timeout(const Duration(seconds: 15));
 
@@ -70,6 +158,12 @@ class DonationService {
         .toList();
     return DonationPage(items: items, totalCount: items.length);
   }
+}
+
+class DonationWriteException implements Exception {
+  const DonationWriteException(this.statusCode, this.errors);
+  final int statusCode;
+  final Map<String, dynamic> errors;
 }
 
 class DonationRequestException implements Exception {
