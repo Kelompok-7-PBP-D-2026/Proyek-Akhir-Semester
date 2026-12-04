@@ -15,21 +15,23 @@ class DonationPage {
 
 /// Mengisolasi komunikasi HTTP modul Donasi dari kode tampilan.
 class DonationService {
-  DonationService({http.Client? client, this.headersProvider})
-    : _client = client ?? http.Client();
+  DonationService({http.Client? client, Uri? endpoint, this.headersProvider})
+    : _client = client ?? http.Client(),
+      _endpoint = endpoint ?? ApiConfig.donasi;
 
   final http.Client _client;
+  final Uri _endpoint;
 
   /// Disediakan oleh integrasi autentikasi bersama; jangan menyimpan kredensial di sini.
   final Future<Map<String, String>> Function()? headersProvider;
 
   Uri _detailUri(int id) {
-    final base = ApiConfig.donasi;
+    final base = _endpoint;
     return base.replace(path: '${base.path}$id/');
   }
 
   Future<Donation> create(DonationFormInput input) =>
-      _write('POST', ApiConfig.donasi, input, 201);
+      _write('POST', _endpoint, input, 201);
   Future<Donation> update(int id, DonationFormInput input) =>
       _write('PATCH', _detailUri(id), input, 200);
 
@@ -139,7 +141,7 @@ class DonationService {
     };
     final response = await _client
         .get(
-          ApiConfig.donasi.replace(
+          _endpoint.replace(
             queryParameters: parameters.isEmpty ? null : parameters,
           ),
           headers: {
