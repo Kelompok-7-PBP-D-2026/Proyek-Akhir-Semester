@@ -2,9 +2,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../config/api_config.dart';
 import 'donation.dart';
+import 'donation_controller.dart';
 import 'donation_service.dart';
 
 class DonasiScreen extends StatefulWidget {
@@ -15,72 +17,152 @@ class DonasiScreen extends StatefulWidget {
 }
 
 class _DonasiScreenState extends State<DonasiScreen> {
-  final DonationService _service = DonationService();
-  late Future<DonationPage> _donations;
+  late final DonationController _controller;
 
   @override
   void initState() {
     super.initState();
-    _donations = _service.fetchDonations();
+    _controller = DonationController(DonationService())..load();
   }
 
   Future<void> _refresh() async {
-    setState(() => _donations = _service.fetchDonations());
-    await _donations;
+    await _controller.load();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Makanan tersedia'),
-        actions: [
-          IconButton(
-            tooltip: 'Muat ulang',
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh),
+    return ChangeNotifierProvider.value(
+      value: _controller,
+      child: Scaffold(
+        backgroundColor: const Color(0xfffbf6e8),
+        appBar: AppBar(
+          backgroundColor: const Color(0xfffbf6e8),
+          title: const Text(
+            'MBG',
+            style: TextStyle(
+              color: Color(0xff19532b),
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ],
-      ),
-      body: FutureBuilder<DonationPage>(
-        future: _donations,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return _RequestError(onRetry: _refresh, error: snapshot.error);
-          }
-
-          final page = snapshot.data!;
-          if (page.items.isEmpty) {
+          actions: [
+            IconButton(
+              tooltip: 'Muat ulang',
+              onPressed: _refresh,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: Consumer<DonationController>(
+          builder: (context, controller, _) {
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                children: const [SizedBox(height: 180), _EmptyDonations()],
+                padding: const EdgeInsets.all(16),
+                children: [
+                  const Text(
+                    'HARI INI',
+                    style: TextStyle(
+                      color: Color(0xfff86015),
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  const Text(
+                    'MAKANAN TERSEDIA',
+                    style: TextStyle(
+                      color: Color(0xff19532b),
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    onChanged: controller.search,
+                    decoration: const InputDecoration(
+                      labelText: 'Cari makanan',
+                      hintText: 'Cari nama makanan',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    onChanged: controller.searchLocation,
+                    decoration: const InputDecoration(
+                      labelText: 'Lokasi',
+                      hintText: 'Nama lokasi',
+                      prefixIcon: Icon(Icons.location_on_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: controller.time,
+                    decoration: const InputDecoration(
+                      labelText: 'Waktu',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('Semua waktu')),
+                      DropdownMenuItem(
+                        value: 'hari_ini',
+                        child: Text('Hari ini'),
+                      ),
+                      DropdownMenuItem(value: 'besok', child: Text('Besok')),
+                      DropdownMenuItem(
+                        value: 'pekan_ini',
+                        child: Text('Pekan ini'),
+                      ),
+                    ],
+                    onChanged: (value) => controller.setFilters(time: value),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final filter in const {
+                        '': 'Semua',
+                        'tersedia': 'Tersedia',
+                        'habis': 'Habis',
+                      }.entries)
+                        ChoiceChip(
+                          label: Text(filter.value),
+                          selected: controller.status == filter.key,
+                          onSelected: (_) =>
+                              controller.setFilters(status: filter.key),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  if (controller.state == DonationLoadState.loading ||
+                      controller.state == DonationLoadState.initial)
+                    const Center(child: CircularProgressIndicator())
+                  else if (controller.state == DonationLoadState.error)
+                    _RequestError(onRetry: _refresh, error: controller.error)
+                  else if (controller.page!.items.isEmpty)
+                    const _EmptyDonations()
+                  else ...[
+                    Text('${controller.page!.totalCount} makanan ditemukan'),
+                    const SizedBox(height: 12),
+                    for (final donation in controller.page!.items)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _DonationCard(donation: donation),
+                      ),
+                  ],
+                ],
               ),
             );
-          }
-
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              itemCount: page.items.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return Text(
-                    '${page.totalCount} makanan dapat diselamatkan hari ini',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  );
-                }
-                return _DonationCard(donation: page.items[index - 1]);
-              },
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -107,65 +189,69 @@ class _DonationCard extends StatelessWidget {
             content: Text('Detail ${donation.name} akan segera tersedia.'),
           ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _DonationImage(photoUrl: resolvedPhoto),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _DonationImage(photoUrl: resolvedPhoto),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            donation.name,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                donation.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _StatusChip(
+                              label: donation.statusLabel,
+                              isAvailable: donation.status == 'tersedia',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        _InfoLine(
+                          icon: Icons.restaurant_outlined,
+                          text: '${donation.portionCount} porsi tersisa',
+                        ),
+                        const SizedBox(height: 4),
+                        _InfoLine(
+                          icon: Icons.place_outlined,
+                          text: donation.location,
+                        ),
+                        const SizedBox(height: 4),
+                        _InfoLine(
+                          icon: Icons.schedule_outlined,
+                          text:
+                              'Ambil sebelum ${_formatDateTime(donation.pickupEndsAt)}',
+                        ),
+                        if (donation.note.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            donation.note,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        _StatusChip(
-                          label: donation.statusLabel,
-                          isAvailable: donation.status == 'tersedia',
-                        ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    _InfoLine(
-                      icon: Icons.restaurant_outlined,
-                      text: '${donation.portionCount} porsi tersisa',
-                    ),
-                    const SizedBox(height: 4),
-                    _InfoLine(
-                      icon: Icons.place_outlined,
-                      text: donation.location,
-                    ),
-                    const SizedBox(height: 4),
-                    _InfoLine(
-                      icon: Icons.schedule_outlined,
-                      text:
-                          'Ambil sebelum ${_formatDateTime(donation.pickupEndsAt)}',
-                    ),
-                    if (donation.note.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        donation.note,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: colorScheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -180,14 +266,11 @@ class _DonationImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final placeholder = Container(
-      width: 76,
-      height: 76,
-      color: Theme.of(context).colorScheme.secondaryContainer,
+      width: double.infinity,
+      height: 112,
+      color: const Color(0xffffca26),
       alignment: Alignment.center,
-      child: Icon(
-        Icons.restaurant,
-        color: Theme.of(context).colorScheme.onSecondaryContainer,
-      ),
+      child: Icon(Icons.restaurant, color: Color(0xff19532b)),
     );
     if (photoUrl == null) {
       return ClipRRect(
@@ -200,8 +283,8 @@ class _DonationImage extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: Image.network(
         photoUrl!,
-        width: 76,
-        height: 76,
+        width: double.infinity,
+        height: 112,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => placeholder,
       ),

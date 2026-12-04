@@ -18,9 +18,22 @@ class DonationService {
 
   final http.Client _client;
 
-  Future<DonationPage> fetchDonations() async {
+  Future<DonationPage> fetchDonations({
+    String query = '',
+    String location = '',
+    String time = '',
+    String status = '',
+  }) async {
+    final parameters = <String, String>{
+      if (query.isNotEmpty) 'q': query,
+      if (location.isNotEmpty) 'lokasi': location,
+      if (time.isNotEmpty) 'waktu': time,
+      if (status.isNotEmpty) 'status': status,
+    };
     final response = await _client.get(
-      ApiConfig.donasi,
+      ApiConfig.donasi.replace(
+        queryParameters: parameters.isEmpty ? null : parameters,
+      ),
       headers: const {'Accept': 'application/json'},
     );
 

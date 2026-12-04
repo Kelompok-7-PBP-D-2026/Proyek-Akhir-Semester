@@ -7,6 +7,23 @@ import 'package:mbg_mobile/screens/donasi/donation_service.dart';
 
 void main() {
   group('DonationService', () {
+    test('sends selected filters to the DRF endpoint', () async {
+      final client = MockClient((request) async {
+        expect(request.url.queryParameters, {
+          'q': 'nasi',
+          'lokasi': 'Fasilkom UI',
+          'waktu': 'besok',
+          'status': 'tersedia',
+        });
+        return http.Response('[]', 200);
+      });
+      await DonationService(client: client).fetchDonations(
+        query: 'nasi',
+        location: 'Fasilkom UI',
+        time: 'besok',
+        status: 'tersedia',
+      );
+    });
     test('parses a DRF list response', () async {
       final client = MockClient((request) async {
         expect(request.headers['Accept'], 'application/json');
