@@ -10,6 +10,7 @@ import '../venue/venue_service.dart';
 import 'donation.dart';
 import 'donation_cache.dart';
 import 'donation_controller.dart';
+import 'donation_detail_screen.dart';
 import 'donation_service.dart';
 
 class DonasiScreen extends StatefulWidget {
@@ -147,9 +148,9 @@ class _DonasiScreenState extends State<DonasiScreen> {
                                     child: Text('Lokasi belum dapat dimuat.'),
                                   ),
                                   TextButton(
-                                    onPressed: () => setState(
-                                      () => _locations = _fetchLocations(),
-                                    ),
+                                    onPressed: () => setState(() {
+                                      _locations = _fetchLocations();
+                                    }),
                                     child: const Text('Coba lagi'),
                                   ),
                                 ],
@@ -285,7 +286,10 @@ class _DonasiScreenState extends State<DonasiScreen> {
                     for (final donation in controller.page!.items)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: _DonationCard(donation: donation),
+                        child: _DonationCard(
+                          donation: donation,
+                          service: _controller.service,
+                        ),
                       ),
                   ],
                 ],
@@ -299,9 +303,10 @@ class _DonasiScreenState extends State<DonasiScreen> {
 }
 
 class _DonationCard extends StatelessWidget {
-  const _DonationCard({required this.donation});
+  const _DonationCard({required this.donation, required this.service});
 
   final Donation donation;
+  final DonationService service;
 
   @override
   Widget build(BuildContext context) {
@@ -319,9 +324,10 @@ class _DonationCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Detail ${donation.name} akan segera tersedia.'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                DonationDetailScreen(id: donation.id, service: service),
           ),
         ),
         child: Column(

@@ -18,6 +18,22 @@ class DonationService {
 
   final http.Client _client;
 
+  Future<Donation> fetchDetail(int id) async {
+    final base = ApiConfig.donasi;
+    final uri = base.replace(path: '${base.path}$id/');
+    final response = await _client
+        .get(uri, headers: const {'Accept': 'application/json'})
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw DonationRequestException(response.statusCode);
+    }
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Format detail Donasi tidak dikenali.');
+    }
+    return Donation.fromJson(decoded);
+  }
+
   Future<DonationPage> fetchDonations({
     String query = '',
     String location = '',
