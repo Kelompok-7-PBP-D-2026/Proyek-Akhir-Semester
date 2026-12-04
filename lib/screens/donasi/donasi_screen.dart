@@ -65,237 +65,282 @@ class _DonasiScreenState extends State<DonasiScreen> {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider.value(
       value: _controller,
-      child: Scaffold(
-        backgroundColor: const Color(0xfffbf6e8),
-        appBar: AppBar(
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          textTheme: Theme.of(context).textTheme
+              .apply(fontFamily: 'DonationPoppins'),
+          inputDecorationTheme: InputDecorationTheme(
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xffe4d8b6), width: 2),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xff19532b), width: 2),
+            ),
+          ),
+        ),
+        child: Scaffold(
           backgroundColor: const Color(0xfffbf6e8),
-          title: Row(
-            children: [
-              Image.asset('assets/donasi/logo.png', width: 44, height: 44),
-              const SizedBox(width: 8),
-              const Text(
-                'MBG',
-                style: TextStyle(
-                  color: Color(0xff19532b),
-                  fontWeight: FontWeight.bold,
+          appBar: AppBar(
+            backgroundColor: const Color(0xfffbf6e8),
+            title: Row(
+              children: [
+                Image.asset('assets/donasi/logo.png', width: 44, height: 44),
+                const SizedBox(width: 8),
+                const Text(
+                  'MBG',
+                  style: TextStyle(
+                    color: Color(0xff19532b),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                tooltip: 'Muat ulang',
+                onPressed: _refresh,
+                icon: const Icon(Icons.refresh),
               ),
             ],
           ),
-          actions: [
-            IconButton(
-              tooltip: 'Muat ulang',
-              onPressed: _refresh,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-        body: Consumer<DonationController>(
-          builder: (context, controller, _) {
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const Text(
-                    'TEMUKAN MAKANAN',
-                    style: TextStyle(
-                      color: Color(0xfff86015),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                  const Text(
-                    'MAKANAN TERSEDIA',
-                    style: TextStyle(
-                      color: Color(0xff19532b),
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _searchController,
-                    onChanged: controller.search,
-                    decoration: InputDecoration(
-                      labelText: 'Cari makanan',
-                      hintText: 'Cari nama makanan',
-                      prefixIcon: Padding(
-                        padding: const EdgeInsets.all(15),
-                        child: SvgPicture.asset('assets/donasi/search.svg'),
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: FutureBuilder<List<String>>(
-                          future: _locations,
-                          builder: (context, snapshot) {
-                            if (snapshot.hasError) {
-                              return Row(
-                                children: [
-                                  const Expanded(
-                                    child: Text('Lokasi belum dapat dimuat.'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () => setState(() {
-                                      _locations = _fetchLocations();
-                                    }),
-                                    child: const Text('Coba lagi'),
-                                  ),
-                                ],
-                              );
-                            }
-                            final names = snapshot.data ?? [];
-                            return DropdownButtonFormField<String>(
-                              key: ValueKey(controller.location),
-                              initialValue: names.contains(controller.location)
-                                  ? controller.location
-                                  : '',
-                              isExpanded: true,
-                              decoration: InputDecoration(
-                                labelText: 'Lokasi',
-                                prefixIcon: Padding(
-                                  padding: const EdgeInsets.all(15),
-                                  child: SvgPicture.asset(
-                                    'assets/donasi/pin.svg',
-                                  ),
-                                ),
-                                filled: true,
-                                fillColor: Colors.white,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                  value: '',
-                                  child: Text('Semua lokasi'),
-                                ),
-                                for (final name in names)
-                                  DropdownMenuItem(
-                                    value: name,
-                                    child: Text(
-                                      name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                              ],
-                              onChanged: snapshot.hasData
-                                  ? (value) =>
-                                        controller.setFilters(location: value)
-                                  : null,
-                            );
-                          },
+          body: Consumer<DonationController>(
+            builder: (context, controller, _) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        const Text(
+                          'TEMUKAN MAKANAN',
+                          style: TextStyle(
+                            color: Color(0xfff86015),
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.1,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          key: ValueKey('time-${controller.time}'),
-                          initialValue: controller.time,
-                          isExpanded: true,
+                        const Text(
+                          'MAKANAN TERSEDIA',
+                          style: TextStyle(
+                            color: Color(0xff19532b),
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _searchController,
+                          onChanged: controller.search,
                           decoration: InputDecoration(
-                            labelText: 'Waktu',
+                            labelText: 'Cari makanan',
+                            hintText: 'Cari nama makanan',
+                            prefixIcon: Padding(
+                              padding: const EdgeInsets.all(15),
+                              child: SvgPicture.asset(
+                                'assets/donasi/search.svg',
+                              ),
+                            ),
                             filled: true,
                             fillColor: Colors.white,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: '',
-                              child: Text('Semua waktu'),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: FutureBuilder<List<String>>(
+                                future: _locations,
+                                builder: (context, snapshot) {
+                                  if (snapshot.hasError) {
+                                    return Row(
+                                      children: [
+                                        const Expanded(
+                                          child: Text(
+                                            'Lokasi belum dapat dimuat.',
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () => setState(() {
+                                            _locations = _fetchLocations();
+                                          }),
+                                          child: const Text('Coba lagi'),
+                                        ),
+                                      ],
+                                    );
+                                  }
+                                  final names = snapshot.data ?? [];
+                                  return DropdownButtonFormField<String>(
+                                    key: ValueKey(controller.location),
+                                    initialValue:
+                                        names.contains(controller.location)
+                                        ? controller.location
+                                        : '',
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      labelText: 'Lokasi',
+                                      prefixIcon: Padding(
+                                        padding: const EdgeInsets.all(15),
+                                        child: SvgPicture.asset(
+                                          'assets/donasi/pin.svg',
+                                        ),
+                                      ),
+                                      filled: true,
+                                      fillColor: Colors.white,
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    items: [
+                                      const DropdownMenuItem(
+                                        value: '',
+                                        child: Text('Semua lokasi'),
+                                      ),
+                                      for (final name in names)
+                                        DropdownMenuItem(
+                                          value: name,
+                                          child: Text(
+                                            name,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: snapshot.hasData
+                                        ? (value) => controller.setFilters(
+                                            location: value,
+                                          )
+                                        : null,
+                                  );
+                                },
+                              ),
                             ),
-                            DropdownMenuItem(
-                              value: 'hari_ini',
-                              child: Text('Hari ini'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'besok',
-                              child: Text('Besok'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'pekan_ini',
-                              child: Text('Pekan ini'),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                key: ValueKey('time-${controller.time}'),
+                                initialValue: controller.time,
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  labelText: 'Waktu',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: '',
+                                    child: Text('Semua waktu'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'hari_ini',
+                                    child: Text('Hari ini'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'besok',
+                                    child: Text('Besok'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'pekan_ini',
+                                    child: Text('Pekan ini'),
+                                  ),
+                                ],
+                                onChanged: (value) =>
+                                    controller.setFilters(time: value),
+                              ),
                             ),
                           ],
-                          onChanged: (value) =>
-                              controller.setFilters(time: value),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final filter in const {
-                        '': 'Semua',
-                        'tersedia': 'Tersedia',
-                        'habis': 'Habis',
-                      }.entries)
-                        ChoiceChip(
-                          label: Text(filter.value),
-                          selected: controller.status == filter.key,
-                          onSelected: (_) =>
-                              controller.setFilters(status: filter.key),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final filter in const {
+                              '': 'Semua',
+                              'tersedia': 'Tersedia',
+                              'habis': 'Habis',
+                            }.entries)
+                              ChoiceChip(
+                                label: Text(filter.value),
+                                selected: controller.status == filter.key,
+                                selectedColor: const Color(0xff19532b),
+                                backgroundColor: Colors.white,
+                                showCheckmark: false,
+                                side: const BorderSide(
+                                  color: Color(0xffe4d8b6),
+                                ),
+                                shape: const StadiumBorder(),
+                                labelStyle: TextStyle(
+                                  color: controller.status == filter.key
+                                      ? const Color(0xfff3e8cc)
+                                      : const Color(0xff4a5d4f),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                onSelected: (_) =>
+                                    controller.setFilters(status: filter.key),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  if (controller.isCached &&
-                      controller.state == DonationLoadState.success)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'Menampilkan data tersimpan. Ketersediaan mungkin sudah berubah; sambungkan internet untuk memperbarui.',
-                      ),
+                        const SizedBox(height: 20),
+                        if (controller.isCached &&
+                            controller.state == DonationLoadState.success)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'Menampilkan data tersimpan. Ketersediaan mungkin sudah berubah; sambungkan internet untuk memperbarui.',
+                            ),
+                          ),
+                        if (controller.state == DonationLoadState.loading ||
+                            controller.state == DonationLoadState.initial)
+                          const Center(child: CircularProgressIndicator())
+                        else if (controller.state == DonationLoadState.error)
+                          _RequestError(
+                            onRetry: _refresh,
+                            error: controller.error,
+                          )
+                        else if (controller.page!.items.isEmpty)
+                          _EmptyDonations(
+                            onReset: () {
+                              _searchController.clear();
+                              controller.query = '';
+                              controller.setFilters(
+                                location: '',
+                                time: '',
+                                status: '',
+                              );
+                            },
+                          )
+                        else ...[
+                          Text(
+                            '${controller.page!.totalCount} makanan ditemukan',
+                          ),
+                          const SizedBox(height: 12),
+                          for (final donation in controller.page!.items)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _DonationCard(
+                                donation: donation,
+                                service: _controller.service,
+                              ),
+                            ),
+                        ],
+                      ],
                     ),
-                  if (controller.state == DonationLoadState.loading ||
-                      controller.state == DonationLoadState.initial)
-                    const Center(child: CircularProgressIndicator())
-                  else if (controller.state == DonationLoadState.error)
-                    _RequestError(onRetry: _refresh, error: controller.error)
-                  else if (controller.page!.items.isEmpty)
-                    _EmptyDonations(
-                      onReset: () {
-                        _searchController.clear();
-                        controller.query = '';
-                        controller.setFilters(
-                          location: '',
-                          time: '',
-                          status: '',
-                        );
-                      },
-                    )
-                  else ...[
-                    Text('${controller.page!.totalCount} makanan ditemukan'),
-                    const SizedBox(height: 12),
-                    for (final donation in controller.page!.items)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _DonationCard(
-                          donation: donation,
-                          service: _controller.service,
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-            );
-          },
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -357,6 +402,7 @@ class _DonationCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 18,
+                      fontFamily: 'DonationFredoka',
                       fontWeight: FontWeight.bold,
                       color: Color(0xff19532b),
                     ),

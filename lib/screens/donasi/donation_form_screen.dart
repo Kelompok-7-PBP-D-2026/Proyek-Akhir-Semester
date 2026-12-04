@@ -38,6 +38,7 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   DateTime? _end;
   bool _saving = false;
   String? _serverMessage;
+  final Map<String, String> _serverErrors = {};
   List<String> _venueNames = [];
   Uint8List? _photo;
   String? _photoName;
@@ -149,6 +150,7 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   }
 
   Future<void> _save() async {
+    _serverErrors.clear();
     if (!_form.currentState!.validate()) return;
     if (_location == null || !_venueNames.contains(_location)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -179,22 +181,24 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
         String message = 'Donasi belum dapat disimpan. Coba lagi.';
         if (error is DonationWriteException) {
           if (error.statusCode == 400) {
-            final details = error.errors.entries
-                .expand((entry) {
-                  final values = entry.value is List
-                      ? entry.value as List
-                      : [entry.value];
-                  return values.map((value) => '${entry.key}: $value');
-                })
-                .join('\n');
-            message = details.isEmpty
-                ? 'Periksa kembali isian donasi.'
-                : details;
+            for (final entry in error.errors.entries) {
+              final values = entry.value is List
+                  ? entry.value as List
+                  : [entry.value];
+              if (values.isNotEmpty && values.first != null) {
+                _serverErrors[entry.key] = values.first.toString();
+              }
+            }
+            message =
+                _serverErrors['detail'] ??
+                _serverErrors['non_field_errors'] ??
+                'Periksa kembali isian donasi.';
           } else if (error.statusCode == 401 || error.statusCode == 403) {
             message = 'Akses ditolak. Periksa sesi dan hak akses donor.';
           }
         }
         setState(() => _serverMessage = message);
+        if (_serverErrors.isNotEmpty) _form.currentState?.validate();
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
       }
@@ -206,199 +210,216 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   @override
   Widget build(BuildContext context) {
     final edit = widget.initial != null;
-    return Scaffold(
-      backgroundColor: const Color(0xfffbf6e8),
-      appBar: AppBar(
-        backgroundColor: const Color(0xfffbf6e8),
-        title: Text(edit ? 'Edit donasi' : 'Buat donasi'),
+    return Theme(
+      data: Theme.of(context).copyWith(
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: 'DonationPoppins'),
       ),
-      body: SafeArea(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Text(
-                edit ? 'EDIT DONASI' : 'BUAT DONASI',
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xff19532b),
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Isi data makanan surplus supaya penerima bisa melihatnya.',
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xffe4d8b6)),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _saving ? null : _choosePhoto,
-                      icon: const Icon(Icons.add_photo_alternate_outlined),
-                      label: Text(
-                        _photo == null
-                            ? 'Tambah foto makanan (JPG/PNG, maks. 5 MB)'
-                            : 'Ganti foto makanan',
-                      ),
-                    ),
-                    if (_photo != null) ...[
-                      const SizedBox(height: 8),
-                      Image.memory(_photo!, height: 120, fit: BoxFit.contain),
-                      TextButton(
-                        onPressed: () => setState(() {
-                          _photo = null;
-                          _photoName = null;
-                        }),
-                        child: const Text('Hapus foto pilihan'),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _name,
-                      maxLength: 140,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama makanan',
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Nama makanan wajib diisi.'
-                          : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _portions,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'Jumlah porsi',
-                      ),
-                      validator: (value) {
-                        final amount = int.tryParse(value ?? '');
-                        if (amount == null ||
-                            amount < (edit ? 0 : 1) ||
-                            amount > 2147483647) {
-                          return edit
-                              ? 'Masukkan porsi 0–2.147.483.647.'
-                              : 'Masukkan porsi 1–2.147.483.647.';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    FormField<DateTime>(
-                      validator: (_) =>
-                          _start == null ? 'Pilih waktu mulai.' : null,
-                      builder: (field) => _TimeField(
-                        label: 'Tersedia mulai',
-                        value: _start,
-                        error: field.errorText,
-                        onTap: () async {
-                          await _pickTime(true);
-                          if (mounted) field.didChange(_start);
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FormField<DateTime>(
-                      validator: (_) {
-                        if (_end == null) return 'Pilih batas pengambilan.';
-                        if (_start != null && !_end!.isAfter(_start!)) {
-                          return 'Batas harus setelah waktu mulai.';
-                        }
-                        if (!_end!.isAfter(DateTime.now().toUtc())) {
-                          return 'Batas harus di masa depan.';
-                        }
-                        return null;
-                      },
-                      builder: (field) => _TimeField(
-                        label: 'Batas pengambilan',
-                        value: _end,
-                        error: field.errorText,
-                        onTap: () async {
-                          await _pickTime(false);
-                          if (mounted) field.didChange(_end);
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FutureBuilder<List<String>>(
-                      future: _venues,
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return TextButton(
-                            onPressed: () => setState(() {
-                              _venues = _loadVenues();
-                            }),
-                            child: const Text('Lokasi gagal dimuat. Coba lagi'),
-                          );
-                        }
-                        final names = snapshot.data ?? [];
-                        return DropdownButtonFormField<String>(
-                          initialValue: names.contains(_location)
-                              ? _location
-                              : null,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Lokasi ambil (venue)',
-                          ),
-                          items: [
-                            for (final name in names)
-                              DropdownMenuItem(
-                                value: name,
-                                child: Text(
-                                  name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: snapshot.hasData
-                              ? (value) => setState(() => _location = value)
-                              : null,
-                          validator: (_) =>
-                              _location == null || !names.contains(_location)
-                              ? 'Pilih venue yang tersedia.'
-                              : null,
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _note,
-                      maxLength: 200,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Catatan (opsional)',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (_serverMessage != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    _serverMessage!,
-                    style: const TextStyle(color: Color(0xffb00020)),
+      child: Scaffold(
+        backgroundColor: const Color(0xfffbf6e8),
+        appBar: AppBar(
+          backgroundColor: const Color(0xfffbf6e8),
+          title: Text(edit ? 'Edit donasi' : 'Buat donasi'),
+        ),
+        body: SafeArea(
+          child: Form(
+            key: _form,
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Text(
+                  edit ? 'EDIT DONASI' : 'BUAT DONASI',
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xff19532b),
                   ),
                 ),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xfff86015),
+                const SizedBox(height: 8),
+                const Text(
+                  'Isi data makanan surplus supaya penerima bisa melihatnya.',
                 ),
-                child: Text(_saving ? 'Menyimpan…' : 'Simpan donasi'),
-              ),
-            ],
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xffe4d8b6)),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _saving ? null : _choosePhoto,
+                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                        label: Text(
+                          _photo == null
+                              ? 'Tambah foto makanan (JPG/PNG, maks. 5 MB)'
+                              : 'Ganti foto makanan',
+                        ),
+                      ),
+                      if (_serverErrors['foto'] != null)
+                        Text(
+                          _serverErrors['foto']!,
+                          style: const TextStyle(color: Color(0xffb00020)),
+                        ),
+                      if (_photo != null) ...[
+                        const SizedBox(height: 8),
+                        Image.memory(_photo!, height: 120, fit: BoxFit.contain),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _photo = null;
+                            _photoName = null;
+                          }),
+                          child: const Text('Hapus foto pilihan'),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _name,
+                        maxLength: 140,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama makanan',
+                        ),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'Nama makanan wajib diisi.'
+                            : _serverErrors['nama'],
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _portions,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: const InputDecoration(
+                          labelText: 'Jumlah porsi',
+                        ),
+                        validator: (value) {
+                          final amount = int.tryParse(value ?? '');
+                          if (amount == null ||
+                              amount < (edit ? 0 : 1) ||
+                              amount > 2147483647) {
+                            return edit
+                                ? 'Masukkan porsi 0–2.147.483.647.'
+                                : 'Masukkan porsi 1–2.147.483.647.';
+                          }
+                          return _serverErrors['jumlah_porsi'];
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      FormField<DateTime>(
+                        validator: (_) => _start == null
+                            ? 'Pilih waktu mulai.'
+                            : _serverErrors['waktu_tersedia'],
+                        builder: (field) => _TimeField(
+                          label: 'Tersedia mulai',
+                          value: _start,
+                          error: field.errorText,
+                          onTap: () async {
+                            await _pickTime(true);
+                            if (mounted) field.didChange(_start);
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FormField<DateTime>(
+                        validator: (_) {
+                          if (_end == null) return 'Pilih batas pengambilan.';
+                          if (_start != null && !_end!.isAfter(_start!)) {
+                            return 'Batas harus setelah waktu mulai.';
+                          }
+                          if (!_end!.isAfter(DateTime.now().toUtc())) {
+                            return 'Batas harus di masa depan.';
+                          }
+                          return _serverErrors['waktu_akhir_pengambilan'];
+                        },
+                        builder: (field) => _TimeField(
+                          label: 'Batas pengambilan',
+                          value: _end,
+                          error: field.errorText,
+                          onTap: () async {
+                            await _pickTime(false);
+                            if (mounted) field.didChange(_end);
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FutureBuilder<List<String>>(
+                        future: _venues,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return TextButton(
+                              onPressed: () => setState(() {
+                                _venues = _loadVenues();
+                              }),
+                              child: const Text(
+                                'Lokasi gagal dimuat. Coba lagi',
+                              ),
+                            );
+                          }
+                          final names = snapshot.data ?? [];
+                          return DropdownButtonFormField<String>(
+                            initialValue: names.contains(_location)
+                                ? _location
+                                : _serverErrors['lokasi'],
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Lokasi ambil (venue)',
+                            ),
+                            items: [
+                              for (final name in names)
+                                DropdownMenuItem(
+                                  value: name,
+                                  child: Text(
+                                    name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: snapshot.hasData
+                                ? (value) => setState(() => _location = value)
+                                : null,
+                            validator: (_) =>
+                                _location == null || !names.contains(_location)
+                                ? 'Pilih venue yang tersedia.'
+                                : null,
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _note,
+                        maxLength: 200,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Catatan (opsional)',
+                        ),
+                        validator: (_) => _serverErrors['catatan'],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (_serverMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _serverMessage!,
+                      style: const TextStyle(color: Color(0xffb00020)),
+                    ),
+                  ),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xfff86015),
+                  ),
+                  child: Text(_saving ? 'Menyimpan…' : 'Simpan donasi'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

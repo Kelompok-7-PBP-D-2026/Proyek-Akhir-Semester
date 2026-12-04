@@ -12,6 +12,34 @@ import 'package:mbg_mobile/screens/venue/venue_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 void main() {
+  testWidgets('form remains scrollable with a small screen and keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final venues = VenueService(
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonationFormScreen(venueService: venues, onSubmit: (_) async {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Nasi uji');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Simpan donasi'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Simpan donasi'), findsOneWidget);
+  });
   testWidgets('server validation errors stay visible and keep the form open', (
     tester,
   ) async {
@@ -52,7 +80,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan donasi'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Nama tidak valid.'), findsWidgets);
+    expect(find.text('Nama tidak valid.'), findsOneWidget);
     expect(find.text('EDIT DONASI'), findsOneWidget);
   });
   testWidgets('photo picker rejects invalid file and accepts PNG', (

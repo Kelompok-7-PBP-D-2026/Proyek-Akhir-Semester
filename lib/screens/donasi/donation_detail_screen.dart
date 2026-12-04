@@ -36,131 +36,138 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xfffbf6e8),
-      appBar: AppBar(
-        backgroundColor: const Color(0xfffbf6e8),
-        title: const Text(
-          'Detail donasi',
-          style: TextStyle(color: Color(0xff19532b)),
-        ),
+    return Theme(
+      data: Theme.of(context).copyWith(
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: 'DonationPoppins'),
       ),
-      body: FutureBuilder<Donation>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Detail donasi belum dapat dimuat.'),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _retry,
-                    child: const Text('Coba lagi'),
-                  ),
-                ],
-              ),
-            );
-          }
-          final donation = snapshot.requireData;
-          final photo = donation.photoUrl;
-          final placeholder = Container(
-            height: 170,
-            width: double.infinity,
-            color: const Color(0xffffca26),
-            alignment: Alignment.center,
-            child: SvgPicture.asset('assets/donasi/detail_illustration.svg'),
-          );
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              _Panel(
+      child: Scaffold(
+        backgroundColor: const Color(0xfffbf6e8),
+        appBar: AppBar(
+          backgroundColor: const Color(0xfffbf6e8),
+          title: const Text(
+            'Detail donasi',
+            style: TextStyle(color: Color(0xff19532b)),
+          ),
+        ),
+        body: FutureBuilder<Donation>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: photo == null || photo.isEmpty
-                          ? placeholder
-                          : Image.network(
-                              Uri.parse(ApiConfig.activeUrl)
-                                  .resolve(photo)
-                                  .toString(),
-                              height: 170,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => placeholder,
-                            ),
-                    ),
+                    const Text('Detail donasi belum dapat dimuat.'),
                     const SizedBox(height: 12),
-                    Chip(
-                      label: Text(donation.statusLabel),
-                      backgroundColor: const Color(0xff9abc04),
+                    FilledButton(
+                      onPressed: _retry,
+                      child: const Text('Coba lagi'),
                     ),
-                    Text(
-                      donation.name,
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xff19532b),
-                      ),
-                    ),
-                    if (donation.note.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text(donation.note),
-                    ],
                   ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Informasi porsi',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xff19532b),
+              );
+            }
+            final donation = snapshot.requireData;
+            final photo = donation.photoUrl;
+            final placeholder = Container(
+              height: 170,
+              width: double.infinity,
+              color: const Color(0xffffca26),
+              alignment: Alignment.center,
+              child: SvgPicture.asset('assets/donasi/detail_illustration.svg'),
+            );
+            return ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                _Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: photo == null || photo.isEmpty
+                            ? placeholder
+                            : Image.network(
+                                Uri.parse(ApiConfig.activeUrl)
+                                    .resolve(photo)
+                                    .toString(),
+                                height: 170,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => placeholder,
+                              ),
+                      ),
+                      const SizedBox(height: 12),
+                      Chip(
+                        label: Text(donation.statusLabel),
+                        backgroundColor: const Color(0xff9abc04),
+                      ),
+                      Text(
+                        donation.name,
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontFamily: 'DonationFredoka',
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xff19532b),
+                        ),
+                      ),
+                      if (donation.note.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(donation.note),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              _Panel(
-                child: Text(
-                  '${donation.portionCount} porsi tersisa',
-                  style: const TextStyle(
+                const SizedBox(height: 14),
+                const Text(
+                  'Informasi porsi',
+                  style: TextStyle(
+                    fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    fontSize: 18,
                     color: Color(0xff19532b),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              _Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'RINCIAN',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1,
-                      ),
+                const SizedBox(height: 10),
+                _Panel(
+                  child: Text(
+                    '${donation.portionCount} porsi tersisa',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: Color(0xff19532b),
                     ),
-                    const SizedBox(height: 12),
-                    _DetailRow('Tersedia mulai', _wib(donation.availableAt)),
-                    _DetailRow(
-                      'Batas pengambilan',
-                      _wib(donation.pickupEndsAt),
-                    ),
-                    _DetailRow('Lokasi ambil', donation.location),
-                  ],
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
+                const SizedBox(height: 14),
+                _Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'RINCIAN',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _DetailRow('Tersedia mulai', _wib(donation.availableAt)),
+                      _DetailRow(
+                        'Batas pengambilan',
+                        _wib(donation.pickupEndsAt),
+                      ),
+                      _DetailRow('Lokasi ambil', donation.location),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
