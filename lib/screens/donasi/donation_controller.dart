@@ -1,18 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
+import 'donation_cache.dart';
 import 'donation_service.dart';
 
 enum DonationLoadState { initial, loading, success, error }
 
 class DonationController extends ChangeNotifier {
-  DonationController(this.service);
+  DonationController(this.service, {this.cache});
 
   final DonationService service;
+  final DonationCache? cache;
   DonationLoadState state = DonationLoadState.initial;
   DonationPage? page;
   Object? error;
+  bool isCached = false;
   String query = '';
   String location = '';
   String time = '';
@@ -35,14 +39,44 @@ class DonationController extends ChangeNotifier {
       );
       if (_disposed || requestId != _requestId) return;
       page = result;
+      isCached = false;
       state = DonationLoadState.success;
+      if (_unfiltered && cache != null) {
+        // Kegagalan penyimpanan tidak boleh menggagalkan respons server.
+        try {
+          await cache!.write(result);
+        } catch (_) {}
+      }
     } catch (exception) {
       if (_disposed || requestId != _requestId) return;
-      error = exception;
-      state = DonationLoadState.error;
+      DonationPage? cached;
+      if (_unfiltered &&
+          cache != null &&
+          (exception is http.ClientException ||
+              exception is TimeoutException ||
+              (exception is DonationRequestException &&
+                  exception.statusCode >= 500))) {
+        try {
+          cached = await cache!.read();
+        } catch (_) {}
+      }
+      if (_disposed || requestId != _requestId) return;
+      if (cached != null) {
+        page = cached;
+        isCached = true;
+        state = DonationLoadState.success;
+      } else {
+        error = exception;
+        isCached = false;
+        state = DonationLoadState.error;
+      }
     }
+    if (_disposed || requestId != _requestId) return;
     notifyListeners();
   }
+
+  bool get _unfiltered =>
+      query.isEmpty && location.isEmpty && time.isEmpty && status.isEmpty;
 
   void search(String value) {
     query = value.trim();

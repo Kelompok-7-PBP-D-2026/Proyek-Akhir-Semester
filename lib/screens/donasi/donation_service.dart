@@ -30,12 +30,14 @@ class DonationService {
       if (time.isNotEmpty) 'waktu': time,
       if (status.isNotEmpty) 'status': status,
     };
-    final response = await _client.get(
-      ApiConfig.donasi.replace(
-        queryParameters: parameters.isEmpty ? null : parameters,
-      ),
-      headers: const {'Accept': 'application/json'},
-    );
+    final response = await _client
+        .get(
+          ApiConfig.donasi.replace(
+            queryParameters: parameters.isEmpty ? null : parameters,
+          ),
+          headers: const {'Accept': 'application/json'},
+        )
+        .timeout(const Duration(seconds: 15));
 
     if (response.statusCode != 200) {
       throw DonationRequestException(response.statusCode);

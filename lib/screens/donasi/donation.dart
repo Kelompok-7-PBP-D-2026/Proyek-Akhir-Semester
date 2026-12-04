@@ -24,6 +24,19 @@ class Donation {
   final String note;
   final String? photoUrl;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'nama': name,
+    'jumlah_porsi': portionCount,
+    'lokasi': location,
+    'waktu_tersedia': availableAt.toIso8601String(),
+    'waktu_akhir_pengambilan': pickupEndsAt.toIso8601String(),
+    'status': status,
+    'status_tampilan': statusLabel,
+    'catatan': note,
+    'foto_url': photoUrl,
+  };
+
   factory Donation.fromJson(Map<String, dynamic> json) {
     return Donation(
       id: json['id'] as int,

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../config/api_config.dart';
 import '../venue/venue_service.dart';
 import 'donation.dart';
+import 'donation_cache.dart';
 import 'donation_controller.dart';
 import 'donation_service.dart';
 
@@ -41,8 +42,10 @@ class _DonasiScreenState extends State<DonasiScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = DonationController(widget.service ?? DonationService())
-      ..load();
+    _controller = DonationController(
+      widget.service ?? DonationService(),
+      cache: widget.service == null ? PreferencesDonationCache() : null,
+    )..load();
     _locations = _fetchLocations();
   }
 
@@ -251,6 +254,14 @@ class _DonasiScreenState extends State<DonasiScreen> {
                     ],
                   ),
                   const SizedBox(height: 20),
+                  if (controller.isCached &&
+                      controller.state == DonationLoadState.success)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Menampilkan data tersimpan. Ketersediaan mungkin sudah berubah; sambungkan internet untuk memperbarui.',
+                      ),
+                    ),
                   if (controller.state == DonationLoadState.loading ||
                       controller.state == DonationLoadState.initial)
                     const Center(child: CircularProgressIndicator())
