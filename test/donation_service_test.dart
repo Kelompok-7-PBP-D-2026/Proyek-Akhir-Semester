@@ -21,6 +21,40 @@ void main() {
   const detailJson =
       '{"id":7,"nama":"Nasi","jumlah_porsi":2,"lokasi":"Fasilkom UI","waktu_tersedia":"2027-01-01T02:00:00Z","waktu_akhir_pengambilan":"2027-01-01T04:00:00Z","status":"tersedia","status_tampilan":"Tersedia"}';
   group('DonationService', () {
+    test(
+      'list and detail include supplied session and parse ownership',
+      () async {
+        final service = DonationService(
+          headersProvider: () async => {'X-Test-Session': 'owner'},
+          client: MockClient((request) async {
+            expect(request.headers['X-Test-Session'], 'owner');
+            final item = (jsonDecode(detailJson) as Map<String, dynamic>)
+              ..['can_edit'] = true;
+            return http.Response(
+              jsonEncode(request.url.path.endsWith('/7/') ? item : [item]),
+              200,
+            );
+          }),
+        );
+        expect((await service.fetchDonations()).items.single.canEdit, true);
+        final detail = await service.fetchDetail(7);
+        expect(detail.canEdit, true);
+        expect(detail.toJson().containsKey('can_edit'), false);
+      },
+    );
+
+    test('rejects invalid dates and malformed list items', () async {
+      final item = (jsonDecode(detailJson) as Map<String, dynamic>)
+        ..['waktu_akhir_pengambilan'] = 'bukan tanggal';
+      final badDate = DonationService(
+        client: MockClient((_) async => http.Response(jsonEncode([item]), 200)),
+      );
+      await expectLater(badDate.fetchDonations(), throwsFormatException);
+      final badItem = DonationService(
+        client: MockClient((_) async => http.Response('[42]', 200)),
+      );
+      await expectLater(badItem.fetchDonations(), throwsFormatException);
+    });
     test('creates JSON with session headers and without donor field', () async {
       final service = DonationService(
         headersProvider: () async => {'X-CSRFToken': 'test-token'},

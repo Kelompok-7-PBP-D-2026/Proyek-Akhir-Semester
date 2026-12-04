@@ -105,7 +105,13 @@ class DonationService {
   Future<Donation> fetchDetail(int id) async {
     final uri = _detailUri(id);
     final response = await _client
-        .get(uri, headers: const {'Accept': 'application/json'})
+        .get(
+          uri,
+          headers: {
+            'Accept': 'application/json',
+            ...?await headersProvider?.call(),
+          },
+        )
         .timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
       throw DonationRequestException(response.statusCode);
@@ -138,7 +144,7 @@ class DonationService {
           ),
           headers: {
             'Accept': 'application/json',
-            if (mine) ...?await headersProvider?.call(),
+            ...?await headersProvider?.call(),
           },
         )
         .timeout(const Duration(seconds: 15));
@@ -152,10 +158,12 @@ class DonationService {
       throw const FormatException('Format respons Donasi tidak dikenali.');
     }
 
-    final items = decoded
-        .whereType<Map<String, dynamic>>()
-        .map(Donation.fromJson)
-        .toList();
+    final items = decoded.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Format item Donasi tidak dikenali.');
+      }
+      return Donation.fromJson(item);
+    }).toList();
     return DonationPage(items: items, totalCount: items.length);
   }
 }
