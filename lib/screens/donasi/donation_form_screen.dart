@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../venue/venue_service.dart';
 import 'donation.dart';
@@ -13,6 +14,8 @@ class DonationFormInput {
     required this.start,
     required this.end,
     required this.note,
+    this.photo,
+    this.photoName,
   });
   final String name;
   final int portions;
@@ -20,6 +23,8 @@ class DonationFormInput {
   final DateTime start;
   final DateTime end;
   final String note;
+  final Uint8List? photo;
+  final String? photoName;
 }
 
 /// Form mandiri. Penyimpanan baru dipasang setelah sesi bersama tersedia.
@@ -29,10 +34,12 @@ class DonationFormScreen extends StatefulWidget {
     this.initial,
     required this.onSubmit,
     this.venueService,
+    this.pickPhoto,
   });
   final Donation? initial;
   final Future<void> Function(DonationFormInput input) onSubmit;
   final VenueService? venueService;
+  final Future<XFile?> Function()? pickPhoto;
 
   @override
   State<DonationFormScreen> createState() => _DonationFormScreenState();
@@ -49,6 +56,46 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   DateTime? _end;
   bool _saving = false;
   List<String> _venueNames = [];
+  Uint8List? _photo;
+  String? _photoName;
+
+  Future<void> _choosePhoto() async {
+    try {
+      final file =
+          await (widget.pickPhoto?.call() ??
+              ImagePicker().pickImage(source: ImageSource.gallery));
+      if (file == null || !mounted) return;
+      final size = await file.length();
+      if (size == 0 || size > 5 * 1024 * 1024) {
+        throw const FormatException('Pilih foto maksimal 5 MB.');
+      }
+      final bytes = await file.readAsBytes();
+      const png = [137, 80, 78, 71, 13, 10, 26, 10];
+      final isPng =
+          bytes.length >= 8 &&
+          List.generate(8, (i) => bytes[i] == png[i]).every((same) => same);
+      final isJpeg =
+          bytes.length >= 3 &&
+          bytes[0] == 255 &&
+          bytes[1] == 216 &&
+          bytes[2] == 255;
+      if (!isPng && !isJpeg) {
+        throw const FormatException('Gunakan foto JPG atau PNG.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _photo = bytes;
+        _photoName = isPng ? 'foto.png' : 'foto.jpg';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is FormatException
+          ? error.message
+          : 'Foto belum dapat dipilih. Coba lagi.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
 
   Future<List<String>> _loadVenues() async {
     final venues = await (widget.venueService ?? VenueService()).fetchVenues();
@@ -136,6 +183,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
           start: _start!,
           end: _end!,
           note: _note.text.trim(),
+          photo: _photo,
+          photoName: _photoName,
         ),
       );
       if (mounted) Navigator.of(context).pop(true);
@@ -190,6 +239,27 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    OutlinedButton.icon(
+                      onPressed: _saving ? null : _choosePhoto,
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: Text(
+                        _photo == null
+                            ? 'Tambah foto makanan (JPG/PNG, maks. 5 MB)'
+                            : 'Ganti foto makanan',
+                      ),
+                    ),
+                    if (_photo != null) ...[
+                      const SizedBox(height: 8),
+                      Image.memory(_photo!, height: 120, fit: BoxFit.contain),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _photo = null;
+                          _photoName = null;
+                        }),
+                        child: const Text('Hapus foto pilihan'),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
                     TextFormField(
                       controller: _name,
                       maxLength: 140,

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -5,8 +8,44 @@ import 'package:http/testing.dart';
 import 'package:mbg_mobile/screens/donasi/donation.dart';
 import 'package:mbg_mobile/screens/donasi/donation_form_screen.dart';
 import 'package:mbg_mobile/screens/venue/venue_service.dart';
+import 'package:image_picker/image_picker.dart';
 
 void main() {
+  testWidgets('photo picker rejects invalid file and accepts PNG', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var valid = false;
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aWQAAAAASUVORK5CYII=',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonationFormScreen(
+          venueService: VenueService(
+            client: MockClient((_) async => http.Response('[]', 200)),
+          ),
+          onSubmit: (_) async {},
+          pickPhoto: () async => XFile.fromData(
+            valid ? png : Uint8List.fromList([1, 2, 3]),
+            name: 'photo.png',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tambah foto makanan (JPG/PNG, maks. 5 MB)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gunakan foto JPG atau PNG.'), findsOneWidget);
+    valid = true;
+    await tester.tap(find.text('Tambah foto makanan (JPG/PNG, maks. 5 MB)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ganti foto makanan'), findsOneWidget);
+    expect(find.text('Hapus foto pilihan'), findsOneWidget);
+  });
   VenueService venues() => VenueService(
     client: MockClient(
       (_) async => http.Response(
