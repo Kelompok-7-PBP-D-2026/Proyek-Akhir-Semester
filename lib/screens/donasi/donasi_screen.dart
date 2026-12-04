@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/api_config.dart';
@@ -10,7 +11,9 @@ import 'donation_controller.dart';
 import 'donation_service.dart';
 
 class DonasiScreen extends StatefulWidget {
-  const DonasiScreen({super.key});
+  const DonasiScreen({super.key, this.service});
+
+  final DonationService? service;
 
   @override
   State<DonasiScreen> createState() => _DonasiScreenState();
@@ -18,11 +21,14 @@ class DonasiScreen extends StatefulWidget {
 
 class _DonasiScreenState extends State<DonasiScreen> {
   late final DonationController _controller;
+  final _searchController = TextEditingController();
+  final _locationController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _controller = DonationController(DonationService())..load();
+    _controller = DonationController(widget.service ?? DonationService())
+      ..load();
   }
 
   Future<void> _refresh() async {
@@ -32,6 +38,8 @@ class _DonasiScreenState extends State<DonasiScreen> {
   @override
   void dispose() {
     _controller.dispose();
+    _searchController.dispose();
+    _locationController.dispose();
     super.dispose();
   }
 
@@ -43,12 +51,18 @@ class _DonasiScreenState extends State<DonasiScreen> {
         backgroundColor: const Color(0xfffbf6e8),
         appBar: AppBar(
           backgroundColor: const Color(0xfffbf6e8),
-          title: const Text(
-            'MBG',
-            style: TextStyle(
-              color: Color(0xff19532b),
-              fontWeight: FontWeight.bold,
-            ),
+          title: Row(
+            children: [
+              Image.asset('assets/donasi/logo.png', width: 44, height: 44),
+              const SizedBox(width: 8),
+              const Text(
+                'MBG',
+                style: TextStyle(
+                  color: Color(0xff19532b),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
           actions: [
             IconButton(
@@ -85,22 +99,38 @@ class _DonasiScreenState extends State<DonasiScreen> {
                   ),
                   const SizedBox(height: 16),
                   TextField(
+                    controller: _searchController,
                     onChanged: controller.search,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Cari makanan',
                       hintText: 'Cari nama makanan',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+                      prefixIcon: Padding(
+                        padding: const EdgeInsets.all(15),
+                        child: SvgPicture.asset('assets/donasi/search.svg'),
+                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    controller: _locationController,
                     onChanged: controller.searchLocation,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Lokasi',
                       hintText: 'Nama lokasi',
-                      prefixIcon: Icon(Icons.location_on_outlined),
-                      border: OutlineInputBorder(),
+                      prefixIcon: Padding(
+                        padding: const EdgeInsets.all(15),
+                        child: SvgPicture.asset('assets/donasi/pin.svg'),
+                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -148,7 +178,18 @@ class _DonasiScreenState extends State<DonasiScreen> {
                   else if (controller.state == DonationLoadState.error)
                     _RequestError(onRetry: _refresh, error: controller.error)
                   else if (controller.page!.items.isEmpty)
-                    const _EmptyDonations()
+                    _EmptyDonations(
+                      onReset: () {
+                        _searchController.clear();
+                        _locationController.clear();
+                        controller.query = '';
+                        controller.setFilters(
+                          location: '',
+                          time: '',
+                          status: '',
+                        );
+                      },
+                    )
                   else ...[
                     Text('${controller.page!.totalCount} makanan ditemukan'),
                     const SizedBox(height: 12),
@@ -270,7 +311,11 @@ class _DonationImage extends StatelessWidget {
       height: 112,
       color: const Color(0xffffca26),
       alignment: Alignment.center,
-      child: Icon(Icons.restaurant, color: Color(0xff19532b)),
+      child: SvgPicture.asset(
+        'assets/donasi/illustration.svg',
+        width: 120,
+        height: 92,
+      ),
     );
     if (photoUrl == null) {
       return ClipRRect(
@@ -338,21 +383,47 @@ class _InfoLine extends StatelessWidget {
 }
 
 class _EmptyDonations extends StatelessWidget {
-  const _EmptyDonations();
+  const _EmptyDonations({required this.onReset});
+  final VoidCallback onReset;
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 32),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       child: Column(
         children: [
-          Icon(Icons.volunteer_activism_outlined, size: 64),
-          SizedBox(height: 16),
-          Text('Belum ada makanan tersedia.'),
-          SizedBox(height: 8),
-          Text(
-            'Tarik layar ke bawah untuk memeriksa donasi terbaru.',
+          Container(
+            width: 200,
+            height: 166,
+            decoration: const BoxDecoration(
+              color: Color(0xfff3e8cc),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: SvgPicture.asset('assets/donasi/empty.svg'),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Belum ada donasi di sini',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Color(0xff19532b),
+            ),
             textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Coba ganti lokasi atau waktu, atau lihat semua donasi yang tersedia.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: onReset,
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xff19532b),
+            ),
+            child: const Text('Lihat semua donasi'),
           ),
         ],
       ),
