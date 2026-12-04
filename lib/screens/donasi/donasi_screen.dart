@@ -95,7 +95,7 @@ class _DonasiScreenState extends State<DonasiScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   const Text(
-                    'HARI INI',
+                    'TEMUKAN MAKANAN',
                     style: TextStyle(
                       color: Color(0xfff86015),
                       fontSize: 11,
@@ -294,13 +294,18 @@ class _DonationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final photo = donation.photoUrl;
     final resolvedPhoto = photo == null || photo.isEmpty
         ? null
         : Uri.parse(ApiConfig.activeUrl).resolve(photo).toString();
 
     return Card(
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xffe4d8b6), width: 1.5),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => ScaffoldMessenger.of(context).showSnackBar(
@@ -311,62 +316,69 @@ class _DonationCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _DonationImage(photoUrl: resolvedPhoto),
+            Stack(
+              children: [
+                _DonationImage(photoUrl: resolvedPhoto),
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: _StatusChip(
+                    label: donation.statusLabel,
+                    isAvailable: donation.statusLabel == 'Tersedia',
+                  ),
+                ),
+              ],
+            ),
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Row(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                donation.name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            _StatusChip(
-                              label: donation.statusLabel,
-                              isAvailable: donation.status == 'tersedia',
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        _InfoLine(
-                          icon: Icons.restaurant_outlined,
-                          text: '${donation.portionCount} porsi tersisa',
-                        ),
-                        const SizedBox(height: 4),
-                        _InfoLine(
-                          icon: Icons.place_outlined,
-                          text: donation.location,
-                        ),
-                        const SizedBox(height: 4),
-                        _InfoLine(
-                          icon: Icons.schedule_outlined,
-                          text:
-                              'Ambil sebelum ${_formatDateTime(donation.pickupEndsAt)}',
-                        ),
-                        if (donation.note.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            donation.note,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colorScheme.onSurfaceVariant),
-                          ),
-                        ],
-                      ],
+                  Text(
+                    donation.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xff19532b),
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${donation.portionCount} porsi · ${donation.location}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xff4a5d4f),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xffd42518),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      'Sebelum ${_formatDateTime(donation.pickupEndsAt)} WIB',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  if (donation.note.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      donation.note,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -423,12 +435,11 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final foreground = isAvailable ? colorScheme.primary : colorScheme.error;
+    const foreground = Color(0xff0f2e19);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: foreground.withValues(alpha: 0.12),
+        color: isAvailable ? const Color(0xff9abc04) : const Color(0xfff3e8cc),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
@@ -436,26 +447,6 @@ class _StatusChip extends StatelessWidget {
         style: Theme.of(context).textTheme.labelSmall
             ?.copyWith(color: foreground),
       ),
-    );
-  }
-}
-
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 16),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      ],
     );
   }
 }
@@ -542,7 +533,7 @@ class _RequestError extends StatelessWidget {
 }
 
 String _formatDateTime(DateTime value) {
-  final local = value.toLocal();
+  final local = value.toUtc().add(const Duration(hours: 7));
   final date =
       '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}';
   final time =
