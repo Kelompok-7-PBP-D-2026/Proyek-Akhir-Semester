@@ -7,10 +7,54 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mbg_mobile/screens/donasi/donation.dart';
 import 'package:mbg_mobile/screens/donasi/donation_form_screen.dart';
+import 'package:mbg_mobile/screens/donasi/donation_service.dart';
 import 'package:mbg_mobile/screens/venue/venue_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 void main() {
+  testWidgets('server validation errors stay visible and keep the form open', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final now = DateTime.now().toUtc();
+    final item = Donation(
+      id: 1,
+      name: 'Roti',
+      portionCount: 2,
+      location: 'Fasilkom UI',
+      availableAt: now.add(const Duration(hours: 1)),
+      pickupEndsAt: now.add(const Duration(hours: 2)),
+      status: 'tersedia',
+      statusLabel: 'Tersedia',
+    );
+    final venueService = VenueService(
+      client: MockClient(
+        (_) async => http.Response(
+          '[{"id":1,"nama":"Fasilkom UI","fakultas":"fasilkom","latitude":"-6.3","longitude":"106.8"}]',
+          200,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonationFormScreen(
+          initial: item,
+          venueService: venueService,
+          onSubmit: (_) async => throw const DonationWriteException(400, {
+            'nama': ['Nama tidak valid.'],
+          }),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan donasi'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nama tidak valid.'), findsWidgets);
+    expect(find.text('EDIT DONASI'), findsOneWidget);
+  });
   testWidgets('photo picker rejects invalid file and accepts PNG', (
     tester,
   ) async {

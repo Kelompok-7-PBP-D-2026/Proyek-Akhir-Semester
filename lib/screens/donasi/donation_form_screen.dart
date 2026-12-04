@@ -4,28 +4,10 @@ import 'package:image_picker/image_picker.dart';
 
 import '../venue/venue_service.dart';
 import 'donation.dart';
+import 'donation_form_input.dart';
+import 'donation_service.dart';
 
-/// Nilai form; waktu disimpan sebagai UTC untuk dikirim ke server.
-class DonationFormInput {
-  const DonationFormInput({
-    required this.name,
-    required this.portions,
-    required this.location,
-    required this.start,
-    required this.end,
-    required this.note,
-    this.photo,
-    this.photoName,
-  });
-  final String name;
-  final int portions;
-  final String location;
-  final DateTime start;
-  final DateTime end;
-  final String note;
-  final Uint8List? photo;
-  final String? photoName;
-}
+export 'donation_form_input.dart';
 
 /// Form mandiri. Penyimpanan baru dipasang setelah sesi bersama tersedia.
 class DonationFormScreen extends StatefulWidget {
@@ -55,6 +37,7 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   DateTime? _start;
   DateTime? _end;
   bool _saving = false;
+  String? _serverMessage;
   List<String> _venueNames = [];
   Uint8List? _photo;
   String? _photoName;
@@ -173,7 +156,10 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
       );
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _serverMessage = null;
+    });
     try {
       await widget.onSubmit(
         DonationFormInput(
@@ -188,13 +174,29 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
         ),
       );
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Donasi belum dapat disimpan. Coba lagi.'),
-          ),
-        );
+        String message = 'Donasi belum dapat disimpan. Coba lagi.';
+        if (error is DonationWriteException) {
+          if (error.statusCode == 400) {
+            final details = error.errors.entries
+                .expand((entry) {
+                  final values = entry.value is List
+                      ? entry.value as List
+                      : [entry.value];
+                  return values.map((value) => '${entry.key}: $value');
+                })
+                .join('\n');
+            message = details.isEmpty
+                ? 'Periksa kembali isian donasi.'
+                : details;
+          } else if (error.statusCode == 401 || error.statusCode == 403) {
+            message = 'Akses ditolak. Periksa sesi dan hak akses donor.';
+          }
+        }
+        setState(() => _serverMessage = message);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -381,6 +383,14 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+              if (_serverMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    _serverMessage!,
+                    style: const TextStyle(color: Color(0xffb00020)),
+                  ),
+                ),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 style: FilledButton.styleFrom(
