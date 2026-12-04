@@ -6,14 +6,16 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/api_config.dart';
+import '../venue/venue_service.dart';
 import 'donation.dart';
 import 'donation_controller.dart';
 import 'donation_service.dart';
 
 class DonasiScreen extends StatefulWidget {
-  const DonasiScreen({super.key, this.service});
+  const DonasiScreen({super.key, this.service, this.venueService});
 
   final DonationService? service;
+  final VenueService? venueService;
 
   @override
   State<DonasiScreen> createState() => _DonasiScreenState();
@@ -22,13 +24,26 @@ class DonasiScreen extends StatefulWidget {
 class _DonasiScreenState extends State<DonasiScreen> {
   late final DonationController _controller;
   final _searchController = TextEditingController();
-  final _locationController = TextEditingController();
+  late Future<List<String>> _locations;
+
+  Future<List<String>> _fetchLocations() async {
+    final venues = await (widget.venueService ?? VenueService()).fetchVenues();
+    final names =
+        venues
+            .map((venue) => venue.nama)
+            .where((name) => name.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    return names;
+  }
 
   @override
   void initState() {
     super.initState();
     _controller = DonationController(widget.service ?? DonationService())
       ..load();
+    _locations = _fetchLocations();
   }
 
   Future<void> _refresh() async {
@@ -39,7 +54,6 @@ class _DonasiScreenState extends State<DonasiScreen> {
   void dispose() {
     _controller.dispose();
     _searchController.dispose();
-    _locationController.dispose();
     super.dispose();
   }
 
@@ -116,43 +130,108 @@ class _DonasiScreenState extends State<DonasiScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: _locationController,
-                    onChanged: controller.searchLocation,
-                    decoration: InputDecoration(
-                      labelText: 'Lokasi',
-                      hintText: 'Nama lokasi',
-                      prefixIcon: Padding(
-                        padding: const EdgeInsets.all(15),
-                        child: SvgPicture.asset('assets/donasi/pin.svg'),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: FutureBuilder<List<String>>(
+                          future: _locations,
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text('Lokasi belum dapat dimuat.'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => setState(
+                                      () => _locations = _fetchLocations(),
+                                    ),
+                                    child: const Text('Coba lagi'),
+                                  ),
+                                ],
+                              );
+                            }
+                            final names = snapshot.data ?? [];
+                            return DropdownButtonFormField<String>(
+                              key: ValueKey(controller.location),
+                              initialValue: names.contains(controller.location)
+                                  ? controller.location
+                                  : '',
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: 'Lokasi',
+                                prefixIcon: Padding(
+                                  padding: const EdgeInsets.all(15),
+                                  child: SvgPicture.asset(
+                                    'assets/donasi/pin.svg',
+                                  ),
+                                ),
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: '',
+                                  child: Text('Semua lokasi'),
+                                ),
+                                for (final name in names)
+                                  DropdownMenuItem(
+                                    value: name,
+                                    child: Text(
+                                      name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: snapshot.hasData
+                                  ? (value) =>
+                                        controller.setFilters(location: value)
+                                  : null,
+                            );
+                          },
+                        ),
                       ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: controller.time,
-                    decoration: const InputDecoration(
-                      labelText: 'Waktu',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: '', child: Text('Semua waktu')),
-                      DropdownMenuItem(
-                        value: 'hari_ini',
-                        child: Text('Hari ini'),
-                      ),
-                      DropdownMenuItem(value: 'besok', child: Text('Besok')),
-                      DropdownMenuItem(
-                        value: 'pekan_ini',
-                        child: Text('Pekan ini'),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          key: ValueKey('time-${controller.time}'),
+                          initialValue: controller.time,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Waktu',
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: '',
+                              child: Text('Semua waktu'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'hari_ini',
+                              child: Text('Hari ini'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'besok',
+                              child: Text('Besok'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'pekan_ini',
+                              child: Text('Pekan ini'),
+                            ),
+                          ],
+                          onChanged: (value) =>
+                              controller.setFilters(time: value),
+                        ),
                       ),
                     ],
-                    onChanged: (value) => controller.setFilters(time: value),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -181,7 +260,6 @@ class _DonasiScreenState extends State<DonasiScreen> {
                     _EmptyDonations(
                       onReset: () {
                         _searchController.clear();
-                        _locationController.clear();
                         controller.query = '';
                         controller.setFilters(
                           location: '',
