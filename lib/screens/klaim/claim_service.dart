@@ -9,6 +9,8 @@ import 'package:http/http.dart' as http;
 
 import '../../config/api_config.dart';
 import 'klaim.dart';
+//import SEMENTARA
+import 'fake_claim_client.dart';
 
 /// Mengembalikan header autentikasi untuk setiap request.
 typedef AuthHeadersProvider = Future<Map<String, String>> Function();
@@ -214,3 +216,10 @@ class ClaimService {
 
   void close() => _client.close();
 }
+
+//fakeClient SEMENTARA
+const bool kUseFakeClaimApi = true;
+
+final ClaimService claimService = kUseFakeClaimApi
+    ? ClaimService(client: fakeClaimClient())
+    : ClaimService(authHeaders: () async => const {});
