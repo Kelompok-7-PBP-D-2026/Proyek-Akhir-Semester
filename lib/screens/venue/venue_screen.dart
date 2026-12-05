@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../auth/auth_session.dart';
 import '../donasi/donation.dart';
 import '../donasi/donation_service.dart';
 import 'venue.dart';
@@ -31,14 +32,17 @@ class _VenueData {
 }
 
 class VenueScreen extends StatefulWidget {
-  const VenueScreen({super.key});
+  const VenueScreen({super.key, this.service});
+
+  final VenueService? service;
 
   @override
   State<VenueScreen> createState() => _VenueScreenState();
 }
 
 class _VenueScreenState extends State<VenueScreen> {
-  final VenueService _service = VenueService();
+  late final VenueService _service =
+      widget.service ?? VenueService(client: sharedSession.moduleClient);
   final DonationService _donationService = DonationService();
   final TextEditingController _searchController = TextEditingController();
 
@@ -93,17 +97,21 @@ class _VenueScreenState extends State<VenueScreen> {
   }
 
   Future<void> _addVenue() async {
-    final created = await Navigator.of(
-      context,
-    ).push<Venue>(MaterialPageRoute(builder: (_) => const VenueFormScreen()));
+    final created = await Navigator.of(context).push<Venue>(
+      MaterialPageRoute(builder: (_) => VenueFormScreen(service: _service)),
+    );
     if (created != null && mounted) await _refresh();
   }
 
   Future<void> _openDetail(Venue venue, List<Donation>? donations) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            VenueDetailScreen(venue: venue, donations: donations, user: _user),
+        builder: (_) => VenueDetailScreen(
+          venue: venue,
+          donations: donations,
+          user: _user,
+          service: _service,
+        ),
       ),
     );
     if (changed == true && mounted) await _refresh();

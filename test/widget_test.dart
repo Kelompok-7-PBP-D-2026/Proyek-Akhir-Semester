@@ -7,8 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mbg_mobile/main.dart';
 
 void main() {
-  testWidgets('Bottom navigation menampilkan 5 tab modul',
-      (WidgetTester tester) async {
+  testWidgets('Bottom navigation menampilkan 5 tab modul', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MbgMobileApp());
     await tester.pump();
 
@@ -21,6 +22,6 @@ void main() {
     // Pindah tab Donasi dan pastikan AppBar halamannya muncul.
     await tester.tap(find.text('Donasi'));
     await tester.pumpAndSettle();
-    expect(find.text('Donasi Makanan'), findsOneWidget);
+    expect(find.text('Makanan tersedia'), findsOneWidget);
   });
 }
