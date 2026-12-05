@@ -6,6 +6,11 @@ import 'package:flutter/material.dart';
 import 'claim_service.dart';
 import 'klaim.dart';
 
+import 'klaim_form_screen.dart';
+
+//import SEMENTARA
+import 'fake_claim_client.dart';
+
 class KlaimScreen extends StatefulWidget {
   const KlaimScreen({super.key});
 
@@ -22,7 +27,10 @@ class _KlaimScreenState extends State<KlaimScreen> {
     ('expired', 'Kedaluwarsa'),
   ];
 
-  final ClaimService _service = ClaimService();
+  //_service SEMENTARA
+  // final ClaimService _service = ClaimService();
+  final ClaimService _service = claimService;
+
   late Future<PagedResult<Claim>> _claims;
   String _status = '';
 
@@ -56,6 +64,21 @@ class _KlaimScreenState extends State<KlaimScreen> {
       appBar: AppBar(
         title: const Text('Klaim dan Reservasi'),
         actions: [
+          //tombol sementara untuk membuat form
+          IconButton(
+            tooltip: 'Tes form klaim',
+            icon: const Icon(Icons.add),
+            onPressed: () async {
+              final claim = await Navigator.of(context).push<Claim>(
+                MaterialPageRoute(
+                  builder: (_) => const KlaimFormScreen(
+                    donationId: 1,
+                  ), // ganti id donasi yang ada
+                ),
+              );
+              if (claim != null) _refresh();
+            },
+          ),
           IconButton(
             tooltip: 'Muat ulang',
             onPressed: _refresh,
@@ -283,3 +306,10 @@ String _formatDateTime(DateTime value) {
       '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   return '$date, $time';
 }
+
+//FAKECLAIM
+const bool kUseFakeClaimApi = true;
+
+final ClaimService claimService = kUseFakeClaimApi
+    ? ClaimService(client: fakeClaimClient())
+    : ClaimService(authHeaders: () async => const {}); // isi dari modul login
