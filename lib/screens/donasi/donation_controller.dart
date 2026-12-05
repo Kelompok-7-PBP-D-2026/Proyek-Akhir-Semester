@@ -21,6 +21,7 @@ class DonationController extends ChangeNotifier {
   String location = '';
   String time = '';
   String status = '';
+  bool mine = false;
   Timer? _debounce;
   int _requestId = 0;
   bool _disposed = false;
@@ -36,6 +37,7 @@ class DonationController extends ChangeNotifier {
         location: location,
         time: time,
         status: status,
+        mine: mine,
       );
       if (_disposed || requestId != _requestId) return;
       page = result;
@@ -76,7 +78,18 @@ class DonationController extends ChangeNotifier {
   }
 
   bool get _unfiltered =>
-      query.isEmpty && location.isEmpty && time.isEmpty && status.isEmpty;
+      !mine &&
+      query.isEmpty &&
+      location.isEmpty &&
+      time.isEmpty &&
+      status.isEmpty;
+
+  void setMine(bool value) {
+    if (mine == value) return;
+    mine = value;
+    _debounce?.cancel();
+    load();
+  }
 
   void search(String value) {
     query = value.trim();

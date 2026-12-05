@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../config/api_config.dart';
+import '../../auth/auth_session.dart';
 import 'donation.dart';
+import 'donation_form_screen.dart';
 import 'donation_service.dart';
 
 class DonationDetailScreen extends StatefulWidget {
@@ -10,10 +12,12 @@ class DonationDetailScreen extends StatefulWidget {
     super.key,
     required this.id,
     required this.service,
+    this.session,
   });
 
   final int id;
   final DonationService service;
+  final AuthSession? session;
 
   @override
   State<DonationDetailScreen> createState() => _DonationDetailScreenState();
@@ -21,11 +25,81 @@ class DonationDetailScreen extends StatefulWidget {
 
 class _DonationDetailScreenState extends State<DonationDetailScreen> {
   late Future<Donation> _future;
+  late final AuthSession _session;
+  bool _busy = false;
 
   @override
   void initState() {
     super.initState();
+    _session = widget.session ?? sharedSession;
+    _session.addListener(_onSessionChanged);
     _future = widget.service.fetchDetail(widget.id);
+  }
+
+  void _onSessionChanged() {
+    if (mounted) {
+      setState(() {
+        _future = widget.service.fetchDetail(widget.id);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  Future<void> _edit(Donation donation) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DonationFormScreen(
+          initial: donation,
+          onSubmit: (input) async {
+            await widget.service.update(donation.id, input);
+          },
+        ),
+      ),
+    );
+    if (saved == true && mounted) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _delete(Donation donation) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus donasi?'),
+        content: Text('Donasi ${donation.name} akan dihapus.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.service.delete(donation.id);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Donasi belum dapat dihapus. Periksa sesi atau coba lagi.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _retry() {
@@ -170,6 +244,27 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
                         ],
                       ),
                     ),
+                    if (_session.user?['role'] == 'donor' &&
+                        donation.canEdit) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _busy ? null : () => _delete(donation),
+                              child: const Text('Hapus'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: _busy ? null : () => _edit(donation),
+                              child: const Text('Edit donasi'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

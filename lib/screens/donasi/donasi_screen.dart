@@ -6,18 +6,26 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/api_config.dart';
+import '../../auth/auth_session.dart';
 import '../venue/venue_service.dart';
 import 'donation.dart';
 import 'donation_cache.dart';
 import 'donation_controller.dart';
 import 'donation_detail_screen.dart';
+import 'donation_form_screen.dart';
 import 'donation_service.dart';
 
 class DonasiScreen extends StatefulWidget {
-  const DonasiScreen({super.key, this.service, this.venueService});
+  const DonasiScreen({
+    super.key,
+    this.service,
+    this.venueService,
+    this.session,
+  });
 
   final DonationService? service;
   final VenueService? venueService;
+  final AuthSession? session;
 
   @override
   State<DonasiScreen> createState() => _DonasiScreenState();
@@ -25,6 +33,7 @@ class DonasiScreen extends StatefulWidget {
 
 class _DonasiScreenState extends State<DonasiScreen> {
   late final DonationController _controller;
+  late final AuthSession _session;
   final _searchController = TextEditingController();
   late Future<List<String>> _locations;
 
@@ -43,10 +52,12 @@ class _DonasiScreenState extends State<DonasiScreen> {
   @override
   void initState() {
     super.initState();
+    _session = widget.session ?? sharedSession;
     _controller = DonationController(
-      widget.service ?? DonationService(),
+      widget.service ?? DonationService(client: _session.moduleClient),
       cache: widget.service == null ? PreferencesDonationCache() : null,
     )..load();
+    _session.addListener(_sessionChanged);
     _locations = _fetchLocations();
   }
 
@@ -54,8 +65,50 @@ class _DonasiScreenState extends State<DonasiScreen> {
     await _controller.load();
   }
 
+  Future<void> _onDonationChanged() async {
+    await _refresh();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Perubahan donasi berhasil disimpan.')),
+    );
+  }
+
+  bool get _isDonor => _session.user?['role'] == 'donor';
+
+  void _sessionChanged() {
+    if (!mounted) return;
+    if (!_isDonor && _controller.mine) {
+      _controller.setMine(false);
+    } else {
+      _controller.load();
+    }
+    setState(() {});
+  }
+
+  Future<void> _createDonation() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DonationFormScreen(
+          venueService: widget.venueService,
+          onSubmit: (input) async {
+            await _controller.service.create(input);
+          },
+        ),
+      ),
+    );
+    if (saved == true && mounted) {
+      await _controller.load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Donasi berhasil dibuat.')),
+        );
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _session.removeListener(_sessionChanged);
     _controller.dispose();
     _searchController.dispose();
     super.dispose();
@@ -82,6 +135,14 @@ class _DonasiScreenState extends State<DonasiScreen> {
         ),
         child: Scaffold(
           backgroundColor: const Color(0xfffbf6e8),
+          floatingActionButton: _isDonor
+              ? FloatingActionButton.extended(
+                  onPressed: _createDonation,
+                  backgroundColor: const Color(0xfff86015),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Buat donasi'),
+                )
+              : null,
           appBar: AppBar(
             backgroundColor: const Color(0xfffbf6e8),
             title: Row(
@@ -289,6 +350,12 @@ class _DonasiScreenState extends State<DonasiScreen> {
                                 onSelected: (_) =>
                                     controller.setFilters(status: filter.key),
                               ),
+                            if (_isDonor)
+                              ChoiceChip(
+                                label: const Text('Donasi saya'),
+                                selected: controller.mine,
+                                onSelected: controller.setMine,
+                              ),
                           ],
                         ),
                         const SizedBox(height: 20),
@@ -331,6 +398,8 @@ class _DonasiScreenState extends State<DonasiScreen> {
                               child: _DonationCard(
                                 donation: donation,
                                 service: _controller.service,
+                                session: _session,
+                                onChanged: _onDonationChanged,
                               ),
                             ),
                         ],
@@ -348,10 +417,17 @@ class _DonasiScreenState extends State<DonasiScreen> {
 }
 
 class _DonationCard extends StatelessWidget {
-  const _DonationCard({required this.donation, required this.service});
+  const _DonationCard({
+    required this.donation,
+    required this.service,
+    required this.session,
+    required this.onChanged,
+  });
 
   final Donation donation;
   final DonationService service;
+  final AuthSession session;
+  final Future<void> Function() onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -369,12 +445,20 @@ class _DonationCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                DonationDetailScreen(id: donation.id, service: service),
-          ),
-        ),
+        onTap: () async {
+          final changed = await Navigator.of(context).push<bool>(
+            MaterialPageRoute(
+              builder: (_) => DonationDetailScreen(
+                id: donation.id,
+                service: service,
+                session: session,
+              ),
+            ),
+          );
+          if (changed == true) {
+            await onChanged();
+          }
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
