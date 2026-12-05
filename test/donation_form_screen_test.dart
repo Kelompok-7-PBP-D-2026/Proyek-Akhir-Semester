@@ -109,11 +109,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tambah foto makanan (JPG/PNG, maks. 5 MB)'));
+    await tester.tap(find.text('Tambah foto makanan'));
     await tester.pumpAndSettle();
     expect(find.text('Gunakan foto JPG atau PNG.'), findsOneWidget);
     valid = true;
-    await tester.tap(find.text('Tambah foto makanan (JPG/PNG, maks. 5 MB)'));
+    await tester.tap(find.text('Tambah foto makanan'));
     await tester.pumpAndSettle();
     expect(find.text('Ganti foto makanan'), findsOneWidget);
     expect(find.text('Hapus foto pilihan'), findsOneWidget);
