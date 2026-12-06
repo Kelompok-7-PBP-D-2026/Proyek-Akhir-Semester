@@ -8,7 +8,8 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+
+import '../auth/auth_session.dart';
 
 class ModuleListScreen extends StatefulWidget {
   const ModuleListScreen({
@@ -16,6 +17,7 @@ class ModuleListScreen extends StatefulWidget {
     required this.title,
     required this.endpoint,
     required this.buildItem,
+    this.session,
     this.emptyMessage = 'Belum ada data.',
   });
 
@@ -24,10 +26,11 @@ class ModuleListScreen extends StatefulWidget {
 
   /// URI endpoint web service Django yang di-fetch.
   final Uri endpoint;
+  final AuthSession? session;
 
   /// Builder satu item dari JSON map hasil fetch.
   final Widget Function(BuildContext context, Map<String, dynamic> item)
-      buildItem;
+  buildItem;
 
   /// Pesan ketika respons berisi daftar kosong.
   final String emptyMessage;
@@ -50,7 +53,9 @@ class _ModuleListScreenState extends State<ModuleListScreen> {
   }
 
   Future<List<dynamic>> _fetchItems() async {
-    final response = await http.get(widget.endpoint);
+    final response = await (widget.session ?? sharedSession).moduleClient.get(
+      widget.endpoint,
+    );
     if (response.statusCode == 200) {
       final body = jsonDecode(utf8.decode(response.bodyBytes));
       if (body is List) return body;
@@ -81,7 +86,10 @@ class _ModuleListScreenState extends State<ModuleListScreen> {
                   children: [
                     Text('${snapshot.error}'),
                     const SizedBox(height: 12),
-                    FilledButton(onPressed: _refresh, child: const Text('Coba lagi')),
+                    FilledButton(
+                      onPressed: _refresh,
+                      child: const Text('Coba lagi'),
+                    ),
                   ],
                 ),
               ),
@@ -106,8 +114,10 @@ class _ModuleListScreenState extends State<ModuleListScreen> {
               padding: const EdgeInsets.all(12),
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) =>
-                  widget.buildItem(context, items[index] as Map<String, dynamic>),
+              itemBuilder: (context, index) => widget.buildItem(
+                context,
+                items[index] as Map<String, dynamic>,
+              ),
             ),
           );
         },

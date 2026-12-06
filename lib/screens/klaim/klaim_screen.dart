@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../auth/auth_session.dart';
 import 'claim_service.dart';
 import 'klaim.dart';
 import 'klaim_detail_screen.dart';
@@ -25,7 +26,13 @@ class _KlaimScreenState extends State<KlaimScreen> {
     ('expired', 'Kedaluwarsa'),
   ];
 
+<<<<<<< HEAD
   final ClaimService _service = claimService;
+=======
+  final ClaimService _service = ClaimService(
+    client: sharedSession.moduleClient,
+  );
+>>>>>>> origin/main
   late Future<PagedResult<Claim>> _claims;
   String _status = '';
 
