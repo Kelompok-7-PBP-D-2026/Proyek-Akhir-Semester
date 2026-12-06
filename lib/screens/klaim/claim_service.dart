@@ -7,10 +7,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../auth/auth_session.dart';
 import '../../config/api_config.dart';
 import 'klaim.dart';
-//import SEMENTARA
-import 'fake_claim_client.dart';
 
 /// Mengembalikan header autentikasi untuk setiap request.
 typedef AuthHeadersProvider = Future<Map<String, String>> Function();
@@ -183,15 +182,16 @@ class ClaimService {
 
   // ---- donor ----
 
-  /// GET /klaim/api/incoming/ : klaim atas donasi milik donor.
   Future<PagedResult<IncomingClaim>> fetchIncoming({
     String? status,
     int page = 1,
+    int pageSize = 50,
   }) async {
     final data = await _send(
       'GET',
       _uri('/klaim/api/incoming/', {
         'page': '$page',
+        'page_size': '$pageSize',
         if (status != null && status.isNotEmpty) 'status': status,
       }),
     );
@@ -214,12 +214,21 @@ class ClaimService {
     return _asMap(data)['detail']?.toString() ?? 'Kode cocok.';
   }
 
+  /// GET /klaim/api/claim/role/ : 'penerima', 'donor', atau null.
+  Future<String?> fetchRole() async {
+    final data = await _send('GET', _uri('/klaim/api/claim/role/'));
+    return _asMap(data)['role']?.toString();
+  }
+
+  /// DELETE /klaim/api/incoming/{id}/ : hapus klaim yang tidak diambil.
+  Future<String> deleteIncoming(int id) async {
+    final data = await _send('DELETE', _uri('/klaim/api/incoming/$id/'));
+    return _asMap(data)['detail']?.toString() ?? 'Klaim berhasil dihapus.';
+  }
+
   void close() => _client.close();
 }
 
-//fakeClient SEMENTARA
-const bool kUseFakeClaimApi = true;
-
-final ClaimService claimService = kUseFakeClaimApi
-    ? ClaimService(client: fakeClaimClient())
-    : ClaimService(authHeaders: () async => const {});
+final ClaimService claimService = ClaimService(
+  client: sharedSession.moduleClient,
+);
