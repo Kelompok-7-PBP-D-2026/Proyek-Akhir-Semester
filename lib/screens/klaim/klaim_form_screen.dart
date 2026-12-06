@@ -1,72 +1,54 @@
 /// Halaman Form Klaim Makanan (3A Buat Klaim)
 library;
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
+import '../venue/venue_geo.dart';
+import '../venue/venue_location.dart';
 import 'claim_service.dart';
-import 'klaim_screen.dart';
 import 'klaim.dart';
-
-//IMPORT SEMENTARA
-import 'fake_claim_client.dart';
-
-class _Palette {
-  static const background = Color(0xFFFDF4E2);
-  static const border = Color(0xFFE9DCB9);
-  static const green = Color(0xFF1B4D2B);
-  static const orange = Color(0xFFF96316);
-  static const yellow = Color(0xFFFFC928);
-  static const red = Color(0xFFD62718);
-  static const stepperBg = Color(0xFFF1E6CC);
-  static const muted = Color(0xFF4A5A4E);
-}
+import 'klaim_ui.dart';
 
 /// Form untuk mengklaim satu donasi.
 ///
-/// [origin] adalah titik asal untuk menghitung jarak (lokasi perangkat, atau
-/// pusat kampus bila izin lokasi ditolak). Bila null, jarak tampil "-".
+/// Jarak dihitung dari lokasi perangkat, atau pusat kampus bila izin ditolak.
 /// Pop dengan hasil [Claim] bila klaim berhasil dikirim.
 class KlaimFormScreen extends StatefulWidget {
-  const KlaimFormScreen({
-    super.key,
-    required this.donationId,
-    this.service,
-    this.origin,
-  });
+  const KlaimFormScreen({super.key, required this.donationId, this.service});
 
   final int donationId;
   final ClaimService? service;
-  final VenuePoint? origin;
 
   @override
   State<KlaimFormScreen> createState() => _KlaimFormScreenState();
 }
 
 class _KlaimFormScreenState extends State<KlaimFormScreen> {
-  //_service SEMENTARA
-  // late final ClaimService _service = widget.service ?? ClaimService();
   late final ClaimService _service = widget.service ?? claimService;
-
   late Future<ClaimFormInfo> _info;
 
   final _noteController = TextEditingController();
   int _portions = 1;
   String? _slot;
   bool _submitting = false;
+  UserLocation? _user;
 
   @override
   void initState() {
     super.initState();
     _info = _load();
+    currentUserLocation().then((user) {
+      if (mounted) {
+        setState(() {
+          _user = user;
+        });
+      }
+    });
   }
 
   @override
   void dispose() {
     _noteController.dispose();
-    //comment SEMENTARA
-    // if (widget.service == null) _service.close();
     super.dispose();
   }
 
@@ -77,12 +59,18 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
     return info;
   }
 
-  void _reload() => setState(() => _info = _load());
+  void _reload() {
+    setState(() {
+      _info = _load();
+    });
+  }
 
   Future<void> _submit() async {
     final slot = _slot;
     if (slot == null || _submitting) return;
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+    });
     try {
       final claim = await _service.createClaim(
         donationId: widget.donationId,
@@ -92,9 +80,7 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Klaim terkirim. Tunjukkan kode ambil saat datang.'),
-        ),
+        klaimSnackBar('Klaim terkirim. Tunjukkan kode ambil saat datang.'),
       );
       Navigator.of(context).pop(claim);
     } on ClaimApiException catch (e) {
@@ -102,7 +88,11 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
     } catch (_) {
       _showError('Klaim belum dapat dikirim. Periksa koneksi lalu coba lagi.');
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+        });
+      }
     }
   }
 
@@ -110,36 +100,25 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: _Palette.red),
-      );
+      ..showSnackBar(klaimSnackBar(message, error: true));
+  }
+
+  String _distanceText(VenuePoint? venue) {
+    if (venue == null) return '-';
+    final km = haversineKm(
+      _user?.latitude ?? kCampusLat,
+      _user?.longitude ?? kCampusLng,
+      venue.lat,
+      venue.lng,
+    );
+    return '${formatKm(km)} km';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _Palette.background,
-      appBar: AppBar(
-        backgroundColor: _Palette.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        titleSpacing: 20,
-        title: Row(
-          children: [
-            _RoundBackButton(onTap: () => Navigator.of(context).maybePop()),
-            const SizedBox(width: 12),
-            const Text(
-              'Klaim makanan',
-              style: TextStyle(
-                color: _Palette.green,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
+      backgroundColor: KlaimColors.background,
+      appBar: klaimAppBar(context, 'Klaim makanan'),
       body: FutureBuilder<ClaimFormInfo>(
         future: _info,
         builder: (context, snapshot) {
@@ -157,8 +136,7 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
 
   Widget _buildForm(ClaimFormInfo info) {
     final deadline = info.pickupDeadline;
-    final deadlineText = deadline == null ? null : _formatTime(deadline);
-    final distance = _distanceText(info.location);
+    final deadlineText = deadline == null ? null : formatClock(deadline);
     final canSubmit = info.canClaim && _slot != null && !_submitting;
 
     return Column(
@@ -167,32 +145,16 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
             children: [
-              const Text(
-                'CARI MAKANAN › KLAIM',
-                style: TextStyle(
-                  color: _Palette.orange,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
-                ),
-              ),
+              Text('CARI MAKANAN › KLAIM', style: KlaimText.eyebrow),
               const SizedBox(height: 4),
-              const Text(
-                'KLAIM MAKANAN',
-                style: TextStyle(
-                  color: _Palette.green,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  height: 1.1,
-                ),
-              ),
+              Text('KLAIM MAKANAN', style: KlaimText.displayM),
               const SizedBox(height: 16),
               _FoodCard(info: info, deadlineText: deadlineText),
               const SizedBox(height: 16),
               if (!info.canClaim)
                 _Banner(
                   text: info.blocker ?? 'Donasi ini belum bisa diklaim.',
-                  color: _Palette.red,
+                  color: KlaimColors.red,
                   textColor: Colors.white,
                 )
               else ...[
@@ -210,14 +172,27 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
                     text:
                         'Ambil sebelum $deadlineText. Klaim yang tidak diambil '
                         'sampai batas waktu bisa dibatalkan donor.',
-                    color: _Palette.yellow,
-                    textColor: _Palette.green,
+                    color: KlaimColors.yellow,
+                    textColor: KlaimColors.green,
                   ),
                 const SizedBox(height: 16),
-                _SummaryCard(
-                  donor: info.donorName,
-                  location: info.pickupLocation,
-                  distance: distance,
+                KlaimCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Ringkasan', style: KlaimText.displayS),
+                      const SizedBox(height: 10),
+                      KlaimInfoRow(label: 'Donor', value: info.donorName),
+                      KlaimInfoRow(
+                        label: 'Lokasi ambil',
+                        value: info.pickupLocation,
+                      ),
+                      KlaimInfoRow(
+                        label: 'Jarak',
+                        value: _distanceText(info.location),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ],
@@ -236,16 +211,18 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
                         ? null
                         : () => Navigator.of(context).maybePop(),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: _Palette.green,
-                      side: const BorderSide(color: _Palette.green, width: 2),
+                      foregroundColor: KlaimColors.green,
+                      side: const BorderSide(
+                        color: KlaimColors.green,
+                        width: 2,
+                      ),
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(
+                          KlaimRadius.control,
+                        ),
                       ),
-                      textStyle: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      textStyle: KlaimText.button,
                     ),
                     child: const Text('Batal'),
                   ),
@@ -257,19 +234,18 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
                     child: FilledButton(
                       onPressed: canSubmit ? _submit : null,
                       style: FilledButton.styleFrom(
-                        backgroundColor: _Palette.orange,
+                        backgroundColor: KlaimColors.orange,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: _Palette.orange.withValues(
+                        disabledBackgroundColor: KlaimColors.orange.withValues(
                           alpha: 0.4,
                         ),
                         disabledForegroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(
+                            KlaimRadius.control,
+                          ),
                         ),
-                        textStyle: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        textStyle: KlaimText.button,
                       ),
                       child: _submitting
                           ? const SizedBox(
@@ -291,72 +267,9 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
       ],
     );
   }
-
-  /// Jarak garis lurus (haversine) dari [VenuePoint] asal ke venue.
-  String _distanceText(VenuePoint? venue) {
-    final origin = widget.origin;
-    if (origin == null || venue == null) return '-';
-    const earthKm = 6371.0;
-    double rad(double d) => d * math.pi / 180;
-    final dLat = rad(venue.lat - origin.lat);
-    final dLng = rad(venue.lng - origin.lng);
-    final a =
-        math.pow(math.sin(dLat / 2), 2) +
-        math.cos(rad(origin.lat)) *
-            math.cos(rad(venue.lat)) *
-            math.pow(math.sin(dLng / 2), 2);
-    final km = earthKm * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-    return '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
-  }
 }
 
 // ---- komponen ----------------------------------------------------------
-
-class _RoundBackButton extends StatelessWidget {
-  const _RoundBackButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(
-        side: BorderSide(color: _Palette.border, width: 2),
-      ),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: const SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(Icons.chevron_left, color: _Palette.green, size: 28),
-        ),
-      ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child, this.padding = const EdgeInsets.all(20)});
-
-  final Widget child;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFFCF5),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _Palette.border, width: 2),
-      ),
-      child: child,
-    );
-  }
-}
 
 class _FoodCard extends StatelessWidget {
   const _FoodCard({required this.info, required this.deadlineText});
@@ -366,7 +279,7 @@ class _FoodCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Card(
+    return KlaimCard(
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
@@ -374,13 +287,13 @@ class _FoodCard extends StatelessWidget {
             width: 84,
             height: 84,
             decoration: BoxDecoration(
-              color: _Palette.yellow,
-              borderRadius: BorderRadius.circular(18),
+              color: KlaimColors.yellow,
+              borderRadius: BorderRadius.circular(KlaimRadius.card),
             ),
             child: const Icon(
               Icons.lunch_dining,
               size: 44,
-              color: _Palette.green,
+              color: KlaimColors.green,
             ),
           ),
           const SizedBox(width: 14),
@@ -392,35 +305,30 @@ class _FoodCard extends StatelessWidget {
                   info.foodName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _Palette.green,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: KlaimText.displayS,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${info.availablePortions} porsi tersisa · ${info.donorName}',
-                  style: const TextStyle(color: _Palette.muted, fontSize: 13),
+                  style: KlaimText.caption.copyWith(
+                    color: KlaimColors.muted,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
                 if (deadlineText != null) ...[
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
-                      vertical: 6,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: _Palette.red,
+                      color: KlaimColors.red,
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
                       'Sebelum $deadlineText',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: KlaimText.caption.copyWith(color: Colors.white),
                     ),
                   ),
                 ],
@@ -450,27 +358,14 @@ class _DetailCard extends StatelessWidget {
   final ValueChanged<int> onPortionsChanged;
   final ValueChanged<String?> onSlotChanged;
 
-  static const _labelStyle = TextStyle(
-    color: _Palette.green,
-    fontSize: 14,
-    fontWeight: FontWeight.w800,
-  );
-
   @override
   Widget build(BuildContext context) {
     final max = info.maxPortions < 1 ? 1 : info.maxPortions;
-    return _Card(
+    return KlaimCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Detail klaim',
-            style: TextStyle(
-              color: _Palette.green,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          Text('Detail klaim', style: KlaimText.displayS),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -478,13 +373,12 @@ class _DetailCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Jumlah porsi', style: _labelStyle),
-                    const SizedBox(height: 2),
+                    Text('Jumlah porsi', style: KlaimText.bodyStrong),
                     Text(
                       'Maks. $max porsi per klaim',
-                      style: const TextStyle(
-                        color: _Palette.muted,
-                        fontSize: 12,
+                      style: KlaimText.caption.copyWith(
+                        color: KlaimColors.muted,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ],
@@ -498,39 +392,61 @@ class _DetailCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          const Text('Waktu ambil', style: _labelStyle),
+          Text('Waktu ambil', style: KlaimText.bodyStrong),
           const SizedBox(height: 8),
-          _SlotDropdown(
-            slots: info.slots,
-            value: slot,
+          DropdownButtonFormField<String>(
+            initialValue: slot,
+            isExpanded: true,
+            icon: const Icon(
+              Icons.keyboard_arrow_down,
+              color: KlaimColors.green,
+            ),
+            dropdownColor: KlaimColors.card,
+            style: KlaimText.bodyM,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(
+                Icons.schedule,
+                color: KlaimColors.green,
+                size: 20,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 14,
+              ),
+              enabledBorder: _outline(),
+              focusedBorder: _outline(color: KlaimColors.green),
+            ),
+            items: [
+              for (final s in info.slots)
+                DropdownMenuItem(value: s.value, child: Text(s.label)),
+            ],
             onChanged: onSlotChanged,
           ),
           const SizedBox(height: 20),
-          const Text('Catatan untuk donor', style: _labelStyle),
+          Text('Catatan untuk donor', style: KlaimText.bodyStrong),
           const SizedBox(height: 8),
           TextField(
             controller: noteController,
             maxLines: 4,
             minLines: 4,
             maxLength: info.noteMaxLength > 0 ? info.noteMaxLength : null,
-            style: const TextStyle(color: _Palette.green, fontSize: 15),
+            style: KlaimText.bodyM,
             decoration: InputDecoration(
               hintText: 'Contoh: Saya ambil bersama satu teman.',
-              hintStyle: TextStyle(
-                color: _Palette.muted.withValues(alpha: 0.6),
+              hintStyle: KlaimText.bodyM.copyWith(
+                color: KlaimColors.muted.withValues(alpha: 0.6),
+              ),
+              counterStyle: KlaimText.caption.copyWith(
+                color: KlaimColors.muted,
               ),
               contentPadding: const EdgeInsets.all(16),
               enabledBorder: _outline(),
-              focusedBorder: _outline(color: _Palette.green),
+              focusedBorder: _outline(color: KlaimColors.green),
             ),
           ),
-          const Text(
+          Text(
             'Opsional.',
-            style: TextStyle(
-              color: _Palette.muted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
+            style: KlaimText.caption.copyWith(color: KlaimColors.muted),
           ),
         ],
       ),
@@ -538,9 +454,9 @@ class _DetailCard extends StatelessWidget {
   }
 }
 
-OutlineInputBorder _outline({Color color = _Palette.border}) {
+OutlineInputBorder _outline({Color color = KlaimColors.border}) {
   return OutlineInputBorder(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(KlaimRadius.control),
     borderSide: BorderSide(color: color, width: 2),
   );
 }
@@ -561,16 +477,16 @@ class _PortionStepper extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _Palette.border, width: 2),
+        borderRadius: BorderRadius.circular(KlaimRadius.control),
+        border: Border.all(color: KlaimColors.border, width: 2),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           _StepButton(
             icon: Icons.remove,
-            background: _Palette.stepperBg,
-            foreground: _Palette.green,
+            background: KlaimColors.cream,
+            foreground: KlaimColors.green,
             onTap: value > 1 ? () => onChanged(value - 1) : null,
           ),
           SizedBox(
@@ -578,16 +494,12 @@ class _PortionStepper extends StatelessWidget {
             child: Text(
               '$value',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: _Palette.green,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-              ),
+              style: KlaimText.displayS,
             ),
           ),
           _StepButton(
             icon: Icons.add,
-            background: _Palette.green,
+            background: KlaimColors.green,
             foreground: Colors.white,
             onTap: value < max ? () => onChanged(value + 1) : null,
           ),
@@ -629,43 +541,6 @@ class _StepButton extends StatelessWidget {
   }
 }
 
-class _SlotDropdown extends StatelessWidget {
-  const _SlotDropdown({
-    required this.slots,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final List<ClaimSlot> slots;
-  final String? value;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return DropdownButtonFormField<String>(
-      initialValue: value,
-      isExpanded: true,
-      icon: const Icon(Icons.keyboard_arrow_down, color: _Palette.green),
-      dropdownColor: const Color(0xFFFFFCF5),
-      style: const TextStyle(color: _Palette.green, fontSize: 15),
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.schedule, color: _Palette.green, size: 20),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 14,
-        ),
-        enabledBorder: _outline(),
-        focusedBorder: _outline(color: _Palette.green),
-      ),
-      items: [
-        for (final s in slots)
-          DropdownMenuItem(value: s.value, child: Text(s.label)),
-      ],
-      onChanged: onChanged,
-    );
-  }
-}
-
 class _Banner extends StatelessWidget {
   const _Banner({
     required this.text,
@@ -681,91 +556,12 @@ class _Banner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(KlaimRadius.control),
       ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: textColor,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          height: 1.35,
-        ),
-      ),
-    );
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.donor,
-    required this.location,
-    required this.distance,
-  });
-
-  final String donor;
-  final String location;
-  final String distance;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Ringkasan',
-            style: TextStyle(
-              color: _Palette.green,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 14),
-          _SummaryRow(label: 'Donor', value: donor),
-          _SummaryRow(label: 'Lokasi ambil', value: location),
-          _SummaryRow(label: 'Jarak', value: distance),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: _Palette.muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value.isEmpty ? '-' : value,
-              style: const TextStyle(color: _Palette.green, fontSize: 16),
-            ),
-          ),
-        ],
-      ),
+      child: Text(text, style: KlaimText.caption.copyWith(color: textColor)),
     );
   }
 }
@@ -790,25 +586,32 @@ class _FormError extends StatelessWidget {
             Icon(
               needsLogin ? Icons.lock_outline : Icons.cloud_off_outlined,
               size: 64,
-              color: _Palette.green,
+              color: KlaimColors.green,
             ),
             const SizedBox(height: 16),
             Text(
               needsLogin
                   ? 'Masuk dulu untuk mengklaim makanan.'
                   : 'Form klaim belum dapat dimuat.',
-              style: const TextStyle(color: _Palette.green),
+              style: KlaimText.bodyStrong,
             ),
             const SizedBox(height: 8),
             Text(
               '$error',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _Palette.muted),
+              style: KlaimText.bodyM.copyWith(color: KlaimColors.muted),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: onRetry,
-              style: FilledButton.styleFrom(backgroundColor: _Palette.orange),
+              style: FilledButton.styleFrom(
+                backgroundColor: KlaimColors.orange,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(KlaimRadius.control),
+                ),
+                textStyle: KlaimText.button,
+              ),
               icon: const Icon(Icons.refresh),
               label: const Text('Coba lagi'),
             ),
@@ -817,12 +620,4 @@ class _FormError extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Format jam "16.30" seperti di desain.
-String _formatTime(DateTime value) {
-  final local = value.toLocal();
-  final h = local.hour.toString().padLeft(2, '0');
-  final m = local.minute.toString().padLeft(2, '0');
-  return '$h.$m';
 }

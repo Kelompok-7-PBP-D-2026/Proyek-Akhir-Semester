@@ -1,21 +1,104 @@
-/// Komponen dan helper bersama untuk halaman Klaim (3A, 3B, 3C).
+/// Warna, tipografi, komponen, dan helper bersama untuk halaman Klaim.
+///
+/// Mengikuti MBG Design System: palet kelompok, Fredoka untuk judul,
+/// Poppins untuk isi, radius 12 (kontrol) / 20 (kartu) / 28 (tile warna).
 library;
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class KlaimColors {
   KlaimColors._();
 
-  static const background = Color(0xFFFDF4E2);
+  // Palet design system.
+  static const green = Color(0xFF19532B); // Forest Green
+  static const yellow = Color(0xFFFFCA26); // Sunshine
+  static const cream = Color(0xFFF3E8CC); // Cream
+  static const orange = Color(
+    0xFFF86015,
+  ); // Crisp Carrot (tombol utama, bukan teks)
+  static const kiwi = Color(0xFF9ABC04); // Kiwi
+  static const red = Color(0xFFD42518); // Tomato Burst
+
+  // Turunan untuk latar dan teks pendukung.
+  static const background = Color(0xFFFCF5E5);
   static const card = Color(0xFFFFFCF5);
   static const border = Color(0xFFE9DCB9);
-  static const green = Color(0xFF1B4D2B);
-  static const orange = Color(0xFFF96316);
-  static const yellow = Color(0xFFFFC928);
-  static const red = Color(0xFFD62718);
-  static const stepperBg = Color(0xFFF1E6CC);
   static const muted = Color(0xFF4A5A4E);
-  static const lime = Color(0xFF9DBE1C);
+}
+
+class KlaimRadius {
+  KlaimRadius._();
+
+  static const double control = 12; // input, tombol
+  static const double card = 20; // kartu
+  static const double tile = 28; // tile warna
+}
+
+/// Skala tipografi design system. Judul Fredoka, isi Poppins.
+class KlaimText {
+  KlaimText._();
+
+  /// Display M · Fredoka SemiBold 30/32
+  static TextStyle get displayM => GoogleFonts.fredoka(
+    fontSize: 30,
+    height: 32 / 30,
+    fontWeight: FontWeight.w600,
+    color: KlaimColors.green,
+  );
+
+  /// Display S · Fredoka Medium 20/22
+  static TextStyle get displayS => GoogleFonts.fredoka(
+    fontSize: 20,
+    height: 22 / 20,
+    fontWeight: FontWeight.w500,
+    color: KlaimColors.green,
+  );
+
+  /// Body M · Poppins Regular 15/23
+  static TextStyle get bodyM => GoogleFonts.poppins(
+    fontSize: 15,
+    height: 23 / 15,
+    fontWeight: FontWeight.w400,
+    color: KlaimColors.green,
+  );
+
+  /// Body Strong · Poppins Bold 15/23
+  static TextStyle get bodyStrong =>
+      bodyM.copyWith(fontWeight: FontWeight.w700);
+
+  /// Caption · Poppins Bold 13/18
+  static TextStyle get caption => GoogleFonts.poppins(
+    fontSize: 13,
+    height: 18 / 13,
+    fontWeight: FontWeight.w700,
+    color: KlaimColors.green,
+  );
+
+  /// Eyebrow · Poppins Bold 12, +12% letter spacing, huruf kapital
+  static TextStyle get eyebrow => GoogleFonts.poppins(
+    fontSize: 12,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 12 * 0.12,
+    color: KlaimColors.green,
+  );
+
+  /// Button · Poppins Bold 15
+  static TextStyle get button => GoogleFonts.poppins(
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    color: KlaimColors.green,
+  );
+}
+
+SnackBar klaimSnackBar(String message, {bool error = false}) {
+  return SnackBar(
+    content: Text(
+      message,
+      style: KlaimText.bodyM.copyWith(color: Colors.white),
+    ),
+    backgroundColor: error ? KlaimColors.red : KlaimColors.green,
+  );
 }
 
 /// AppBar dengan tombol kembali bulat dan judul, seperti di desain.
@@ -48,14 +131,7 @@ PreferredSizeWidget klaimAppBar(BuildContext context, String title) {
           ),
         ),
         const SizedBox(width: 12),
-        Text(
-          title,
-          style: const TextStyle(
-            color: KlaimColors.green,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Text(title, style: KlaimText.displayS),
       ],
     ),
   );
@@ -79,7 +155,7 @@ class KlaimCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: KlaimColors.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(KlaimRadius.card),
         border: Border.all(color: KlaimColors.border, width: 2),
       ),
       child: child,
@@ -87,7 +163,7 @@ class KlaimCard extends StatelessWidget {
   }
 }
 
-/// Baris "label : nilai" untuk Rincian dan Lokasi.
+/// Baris "label : nilai" untuk Rincian, Ringkasan, dan Lokasi.
 class KlaimInfoRow extends StatelessWidget {
   const KlaimInfoRow({super.key, required this.label, required this.value});
 
@@ -105,18 +181,11 @@ class KlaimInfoRow extends StatelessWidget {
             width: 120,
             child: Text(
               label,
-              style: const TextStyle(
-                color: KlaimColors.muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-              ),
+              style: KlaimText.caption.copyWith(color: KlaimColors.muted),
             ),
           ),
           Expanded(
-            child: Text(
-              value.isEmpty ? '-' : value,
-              style: const TextStyle(color: KlaimColors.green, fontSize: 16),
-            ),
+            child: Text(value.isEmpty ? '-' : value, style: KlaimText.bodyM),
           ),
         ],
       ),
@@ -124,7 +193,7 @@ class KlaimInfoRow extends StatelessWidget {
   }
 }
 
-/// Pil status: kuning (menunggu), hijau berborder (sudah diambil), merah (lainnya).
+/// Pil status: Sunshine (menunggu), Kiwi (sukses), Tomato Burst (batal/kedaluwarsa).
 class KlaimStatusPill extends StatelessWidget {
   const KlaimStatusPill({super.key, required this.status, required this.label});
 
@@ -133,21 +202,16 @@ class KlaimStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color bg, Color fg, Color? border) = switch (status) {
-      'pending' => (KlaimColors.yellow, KlaimColors.green, null),
-      'picked_up' => (
-        KlaimColors.stepperBg,
-        KlaimColors.green,
-        KlaimColors.green,
-      ),
-      _ => (KlaimColors.red, Colors.white, null),
+    final (Color bg, Color fg) = switch (status) {
+      'pending' => (KlaimColors.yellow, KlaimColors.green),
+      'picked_up' => (KlaimColors.kiwi, KlaimColors.green),
+      _ => (KlaimColors.red, Colors.white),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(99),
-        border: border == null ? null : Border.all(color: border, width: 1.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -158,14 +222,7 @@ class KlaimStatusPill extends StatelessWidget {
             decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: fg,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+          Text(label, style: KlaimText.caption.copyWith(color: fg)),
         ],
       ),
     );

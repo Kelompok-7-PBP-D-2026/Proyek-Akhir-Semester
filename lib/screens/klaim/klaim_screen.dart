@@ -78,26 +78,10 @@ class _KlaimScreenState extends State<KlaimScreen> {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
-                          'RIWAYAT',
-                          style: TextStyle(
-                            color: KlaimColors.orange,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.1,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'KLAIM SAYA',
-                          style: TextStyle(
-                            color: KlaimColors.green,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            height: 1.1,
-                          ),
-                        ),
+                      children: [
+                        Text('RIWAYAT', style: KlaimText.eyebrow),
+                        const SizedBox(height: 4),
+                        Text('KLAIM SAYA', style: KlaimText.displayM),
                       ],
                     ),
                   ),
@@ -216,13 +200,11 @@ class _FilterChip extends StatelessWidget {
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           child: Text(
             label,
-            style: TextStyle(
+            style: KlaimText.button.copyWith(
               color: selected ? Colors.white : KlaimColors.green,
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
             ),
           ),
         ),
@@ -240,7 +222,7 @@ class _ClaimCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pickup = claim.pickupTime;
-    const metaStyle = TextStyle(color: KlaimColors.muted, fontSize: 13);
+    final meta = KlaimText.caption.copyWith(color: KlaimColors.muted);
 
     return KlaimCard(
       padding: const EdgeInsets.all(18),
@@ -255,12 +237,7 @@ class _ClaimCard extends StatelessWidget {
                   claim.foodName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: KlaimColors.green,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                  ),
+                  style: KlaimText.displayS,
                 ),
               ),
               const SizedBox(width: 8),
@@ -280,7 +257,7 @@ class _ClaimCard extends StatelessWidget {
                 child: Text(
                   claim.donorName,
                   overflow: TextOverflow.ellipsis,
-                  style: metaStyle,
+                  style: meta,
                 ),
               ),
               const SizedBox(width: 16),
@@ -290,7 +267,7 @@ class _ClaimCard extends StatelessWidget {
                 color: KlaimColors.green,
               ),
               const SizedBox(width: 6),
-              Text('${claim.portions} porsi', style: metaStyle),
+              Text('${claim.portions} porsi', style: meta),
             ],
           ),
           const SizedBox(height: 10),
@@ -298,10 +275,7 @@ class _ClaimCard extends StatelessWidget {
             children: [
               const Icon(Icons.schedule, size: 16, color: KlaimColors.green),
               const SizedBox(width: 6),
-              Text(
-                pickup == null ? '-' : formatDateShort(pickup),
-                style: metaStyle,
-              ),
+              Text(pickup == null ? '-' : formatDateShort(pickup), style: meta),
               const Spacer(),
               if (claim.status == 'pending')
                 FilledButton(
@@ -312,19 +286,16 @@ class _ClaimCard extends StatelessWidget {
                     minimumSize: const Size(0, 36),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(KlaimRadius.control),
                     ),
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    textStyle: KlaimText.caption,
                   ),
                   child: const Text('Lihat Detail'),
                 )
               else
-                const Text(
+                Text(
                   'Tidak ada aksi',
-                  style: TextStyle(color: KlaimColors.muted, fontSize: 12),
+                  style: meta.copyWith(fontWeight: FontWeight.w400),
                 ),
             ],
           ),
@@ -339,24 +310,22 @@ class _EmptyClaims extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 32),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
       child: Column(
         children: [
-          Icon(Icons.receipt_long_outlined, size: 64, color: KlaimColors.green),
-          SizedBox(height: 16),
-          Text(
-            'Belum ada klaim.',
-            style: TextStyle(
-              color: KlaimColors.green,
-              fontWeight: FontWeight.w700,
-            ),
+          const Icon(
+            Icons.receipt_long_outlined,
+            size: 64,
+            color: KlaimColors.green,
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 16),
+          Text('Belum ada klaim.', style: KlaimText.bodyStrong),
+          const SizedBox(height: 8),
           Text(
             'Klaim makanan dari halaman Makanan, lalu pantau di sini.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: KlaimColors.muted),
+            style: KlaimText.bodyM.copyWith(color: KlaimColors.muted),
           ),
         ],
       ),
@@ -391,19 +360,24 @@ class _ClaimError extends StatelessWidget {
               needsLogin
                   ? 'Masuk dulu untuk melihat klaim.'
                   : 'Klaim belum dapat dimuat.',
-              style: const TextStyle(color: KlaimColors.green),
+              style: KlaimText.bodyStrong,
             ),
             const SizedBox(height: 8),
             Text(
               '$error',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: KlaimColors.muted),
+              style: KlaimText.bodyM.copyWith(color: KlaimColors.muted),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () => onRetry(),
               style: FilledButton.styleFrom(
                 backgroundColor: KlaimColors.orange,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(KlaimRadius.control),
+                ),
+                textStyle: KlaimText.button,
               ),
               icon: const Icon(Icons.refresh),
               label: const Text('Coba lagi'),

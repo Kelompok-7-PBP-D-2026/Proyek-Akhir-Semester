@@ -12,7 +12,7 @@ import 'claim_service.dart';
 import 'klaim.dart';
 import 'klaim_ui.dart';
 
-/// Pop dengan `true` bila klaim berubah (dibatalkan), supaya daftar dimuat ulang.
+/// Pop dengan `true` bila klaim berubah (dibatalkan).
 class KlaimDetailScreen extends StatefulWidget {
   const KlaimDetailScreen({super.key, required this.claimId});
 
@@ -34,26 +34,36 @@ class _KlaimDetailScreenState extends State<KlaimDetailScreen> {
     super.initState();
     _claim = _service.fetchClaim(widget.claimId);
     currentUserLocation().then((user) {
-      if (mounted) setState(() => _user = user);
+      if (mounted) {
+        setState(() {
+          _user = user;
+        });
+      }
     });
   }
 
-  void _reload() => setState(() {
-    _claim = _service.fetchClaim(widget.claimId);
-  });
+  void _reload() {
+    setState(() {
+      _claim = _service.fetchClaim(widget.claimId);
+    });
+  }
 
   Future<void> _confirmCancel(Claim claim) async {
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: KlaimColors.card,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(KlaimRadius.tile),
+        ),
       ),
       builder: (_) => _CancelSheet(foodName: claim.foodName),
     );
     if (confirmed != true || !mounted) return;
 
-    setState(() => _cancelling = true);
+    setState(() {
+      _cancelling = true;
+    });
     try {
       final updated = await _service.cancelClaim(claim.id);
       _changed = true;
@@ -67,19 +77,18 @@ class _KlaimDetailScreenState extends State<KlaimDetailScreen> {
     } catch (_) {
       _snack('Klaim belum dapat dibatalkan. Coba lagi.', error: true);
     } finally {
-      if (mounted) setState(() => _cancelling = false);
+      if (mounted) {
+        setState(() {
+          _cancelling = false;
+        });
+      }
     }
   }
 
   void _snack(String message, {bool error = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: error ? KlaimColors.red : null,
-        ),
-      );
+      ..showSnackBar(klaimSnackBar(message, error: error));
   }
 
   @override
@@ -143,12 +152,9 @@ class _KlaimDetailScreenState extends State<KlaimDetailScreen> {
                     ),
                     disabledForegroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(KlaimRadius.control),
                     ),
-                    textStyle: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    textStyle: KlaimText.button,
                   ),
                   child: _cancelling
                       ? const SizedBox(
@@ -198,20 +204,15 @@ class _CodeCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: KlaimColors.green,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(KlaimRadius.tile),
       ),
       child: Column(
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'KODE AMBIL',
-                style: TextStyle(
-                  color: KlaimColors.yellow,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                ),
+                style: KlaimText.eyebrow.copyWith(color: KlaimColors.yellow),
               ),
               const Spacer(),
               KlaimStatusPill(status: claim.status, label: claim.statusLabel),
@@ -222,7 +223,7 @@ class _CodeCard extends StatelessWidget {
             CustomPaint(
               painter: _DashedBorderPainter(
                 color: KlaimColors.yellow,
-                radius: 18,
+                radius: KlaimRadius.card,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
@@ -231,11 +232,11 @@ class _CodeCard extends StatelessWidget {
                   children: [
                     Text(
                       claim.pickupCode,
-                      style: const TextStyle(
+                      style: KlaimText.displayM.copyWith(
                         color: KlaimColors.yellow,
                         fontSize: 40,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -247,11 +248,7 @@ class _CodeCard extends StatelessWidget {
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context)
                           ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            const SnackBar(
-                              content: Text('Kode ambil disalin.'),
-                            ),
-                          );
+                          ..showSnackBar(klaimSnackBar('Kode ambil disalin.'));
                       },
                       child: const Padding(
                         padding: EdgeInsets.all(4),
@@ -271,11 +268,7 @@ class _CodeCard extends StatelessWidget {
           Text(
             _message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              height: 1.4,
-            ),
+            style: KlaimText.bodyM.copyWith(color: Colors.white),
           ),
         ],
       ),
@@ -326,14 +319,7 @@ class _TimelineCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Status klaim',
-            style: TextStyle(
-              color: KlaimColors.green,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          Text('Status klaim', style: KlaimText.displayS),
           const SizedBox(height: 12),
           for (final step in steps) _TimelineRow(step: step),
         ],
@@ -356,8 +342,8 @@ class _TimelineRow extends StatelessWidget {
       Color iconColor,
     ) = switch (step.state) {
       'done' => (
-        KlaimColors.lime,
-        KlaimColors.lime,
+        KlaimColors.kiwi,
+        KlaimColors.kiwi,
         Icons.check,
         KlaimColors.green,
       ),
@@ -392,18 +378,16 @@ class _TimelineRow extends StatelessWidget {
               children: [
                 Text(
                   step.label,
-                  style: TextStyle(
-                    color: active ? KlaimColors.green : KlaimColors.muted,
-                    fontSize: 15,
-                    fontWeight: active ? FontWeight.w800 : FontWeight.w700,
-                  ),
+                  style: active
+                      ? KlaimText.bodyStrong
+                      : KlaimText.bodyStrong.copyWith(color: KlaimColors.muted),
                 ),
                 if (step.caption.isNotEmpty)
                   Text(
                     step.caption,
-                    style: const TextStyle(
+                    style: KlaimText.caption.copyWith(
                       color: KlaimColors.muted,
-                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
               ],
@@ -428,14 +412,7 @@ class _DetailsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Rincian',
-            style: TextStyle(
-              color: KlaimColors.green,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          Text('Rincian', style: KlaimText.displayS),
           const SizedBox(height: 8),
           KlaimInfoRow(label: 'Makanan', value: claim.foodName),
           KlaimInfoRow(label: 'Jumlah porsi', value: '${claim.portions} porsi'),
@@ -489,7 +466,7 @@ class _LocationCard extends StatelessWidget {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Aplikasi peta tidak dapat dibuka.')),
+        klaimSnackBar('Aplikasi peta tidak dapat dibuka.', error: true),
       );
     }
   }
@@ -501,26 +478,21 @@ class _LocationCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Lokasi pengambilan',
-            style: TextStyle(
-              color: KlaimColors.green,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          Text('Lokasi pengambilan', style: KlaimText.displayS),
           const SizedBox(height: 14),
           ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(KlaimRadius.control),
             child: SizedBox(
               height: 150,
               child: venue == null
                   ? Container(
-                      color: KlaimColors.stepperBg,
+                      color: KlaimColors.cream,
                       alignment: Alignment.center,
-                      child: const Text(
+                      child: Text(
                         'Peta belum tersedia untuk lokasi ini.',
-                        style: TextStyle(color: KlaimColors.muted),
+                        style: KlaimText.bodyM.copyWith(
+                          color: KlaimColors.muted,
+                        ),
                       ),
                     )
                   : VenuePinMap(
@@ -541,15 +513,12 @@ class _LocationCard extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: () => _openRoute(context, venue),
                 style: FilledButton.styleFrom(
-                  backgroundColor: KlaimColors.stepperBg,
+                  backgroundColor: KlaimColors.cream,
                   foregroundColor: KlaimColors.green,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(KlaimRadius.control),
                   ),
-                  textStyle: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  textStyle: KlaimText.button,
                 ),
                 icon: const Icon(Icons.navigation_outlined, size: 18),
                 label: const Text('Lihat rute'),
@@ -601,33 +570,21 @@ class _CancelSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Batalkan klaim ini?',
-              style: TextStyle(
-                color: KlaimColors.green,
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-              ),
+              style: KlaimText.displayM.copyWith(fontSize: 24, height: 1.2),
             ),
             const SizedBox(height: 8),
             Text(
               '“$foodName” akan dibatalkan dan porsinya dikembalikan ke donasi.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: KlaimColors.muted,
-                fontSize: 15,
-                height: 1.4,
-              ),
+              style: KlaimText.bodyM.copyWith(color: KlaimColors.muted),
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Klaim yang dibatalkan tidak bisa dipulihkan.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: KlaimColors.red,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+              style: KlaimText.caption.copyWith(color: KlaimColors.red),
             ),
             const SizedBox(height: 22),
             Row(
@@ -644,12 +601,11 @@ class _CancelSheet extends StatelessWidget {
                           width: 2,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(
+                            KlaimRadius.control,
+                          ),
                         ),
-                        textStyle: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        textStyle: KlaimText.button,
                       ),
                       child: const Text('Batal'),
                     ),
@@ -665,12 +621,11 @@ class _CancelSheet extends StatelessWidget {
                         backgroundColor: KlaimColors.red,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(
+                            KlaimRadius.control,
+                          ),
                         ),
-                        textStyle: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        textStyle: KlaimText.button,
                       ),
                       child: const Text('Ya, batalkan'),
                     ),
@@ -705,21 +660,26 @@ class _DetailError extends StatelessWidget {
               color: KlaimColors.green,
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Detail klaim belum dapat dimuat.',
-              style: TextStyle(color: KlaimColors.green),
+              style: KlaimText.bodyStrong,
             ),
             const SizedBox(height: 8),
             Text(
               '$error',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: KlaimColors.muted),
+              style: KlaimText.bodyM.copyWith(color: KlaimColors.muted),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: onRetry,
               style: FilledButton.styleFrom(
                 backgroundColor: KlaimColors.orange,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(KlaimRadius.control),
+                ),
+                textStyle: KlaimText.button,
               ),
               icon: const Icon(Icons.refresh),
               label: const Text('Coba lagi'),
