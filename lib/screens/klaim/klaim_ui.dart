@@ -5,7 +5,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class KlaimColors {
   KlaimColors._();
@@ -35,28 +34,35 @@ class KlaimRadius {
   static const double tile = 28; // tile warna
 }
 
-/// Skala tipografi design system. Judul Fredoka, isi Poppins.
+/// Skala tipografi design system. Memakai font yang sudah dibundel modul Donasi:
+/// DonationFredoka (judul, font variabel) dan DonationPoppins (isi, bobot 400/700).
 class KlaimText {
   KlaimText._();
 
+  static const _fredoka = 'DonationFredoka';
+  static const _poppins = 'DonationPoppins';
+
   /// Display M · Fredoka SemiBold 30/32
-  static TextStyle get displayM => GoogleFonts.fredoka(
+  static TextStyle get displayM => const TextStyle(
+    fontFamily: _fredoka,
     fontSize: 30,
     height: 32 / 30,
-    fontWeight: FontWeight.w600,
+    fontVariations: [FontVariation('wght', 600)],
     color: KlaimColors.green,
   );
 
   /// Display S · Fredoka Medium 20/22
-  static TextStyle get displayS => GoogleFonts.fredoka(
+  static TextStyle get displayS => const TextStyle(
+    fontFamily: _fredoka,
     fontSize: 20,
     height: 22 / 20,
-    fontWeight: FontWeight.w500,
+    fontVariations: [FontVariation('wght', 500)],
     color: KlaimColors.green,
   );
 
   /// Body M · Poppins Regular 15/23
-  static TextStyle get bodyM => GoogleFonts.poppins(
+  static TextStyle get bodyM => const TextStyle(
+    fontFamily: _poppins,
     fontSize: 15,
     height: 23 / 15,
     fontWeight: FontWeight.w400,
@@ -68,7 +74,8 @@ class KlaimText {
       bodyM.copyWith(fontWeight: FontWeight.w700);
 
   /// Caption · Poppins Bold 13/18
-  static TextStyle get caption => GoogleFonts.poppins(
+  static TextStyle get caption => const TextStyle(
+    fontFamily: _poppins,
     fontSize: 13,
     height: 18 / 13,
     fontWeight: FontWeight.w700,
@@ -76,7 +83,8 @@ class KlaimText {
   );
 
   /// Eyebrow · Poppins Bold 12, +12% letter spacing, huruf kapital
-  static TextStyle get eyebrow => GoogleFonts.poppins(
+  static TextStyle get eyebrow => const TextStyle(
+    fontFamily: _poppins,
     fontSize: 12,
     fontWeight: FontWeight.w700,
     letterSpacing: 12 * 0.12,
@@ -84,7 +92,8 @@ class KlaimText {
   );
 
   /// Button · Poppins Bold 15
-  static TextStyle get button => GoogleFonts.poppins(
+  static TextStyle get button => const TextStyle(
+    fontFamily: _poppins,
     fontSize: 15,
     fontWeight: FontWeight.w700,
     color: KlaimColors.green,

@@ -49,17 +49,15 @@ class _KlaimDetailScreenState extends State<KlaimDetailScreen> {
   }
 
   Future<void> _confirmCancel(Claim claim) async {
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: KlaimColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(KlaimRadius.tile),
-        ),
-      ),
-      builder: (_) => _CancelSheet(foodName: claim.foodName),
+    final confirmed = await showKlaimConfirmSheet(
+      context,
+      title: 'Batalkan klaim ini?',
+      message:
+          '“${claim.foodName}” akan dibatalkan dan porsinya dikembalikan ke donasi.',
+      warning: 'Klaim yang dibatalkan tidak bisa dipulihkan.',
+      confirmLabel: 'Ya, batalkan',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() {
       _cancelling = true;
@@ -236,7 +234,7 @@ class _CodeCard extends StatelessWidget {
                         color: KlaimColors.yellow,
                         fontSize: 40,
                         height: 1.1,
-                        fontWeight: FontWeight.w700,
+                        fontVariations: const [FontVariation('wght', 700)],
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -532,113 +530,6 @@ class _LocationCard extends StatelessWidget {
 }
 
 // ---- sheet konfirmasi batal ----------------------------------------------
-
-class _CancelSheet extends StatelessWidget {
-  const _CancelSheet({required this.foodName});
-
-  final String foodName;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 44,
-              height: 5,
-              decoration: BoxDecoration(
-                color: KlaimColors.border,
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-            const SizedBox(height: 20),
-            // Ganti dengan maskot: Image.asset('assets/maskot_sedih.png', height: 96)
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: KlaimColors.orange.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.sentiment_dissatisfied_outlined,
-                size: 52,
-                color: KlaimColors.orange,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Batalkan klaim ini?',
-              style: KlaimText.displayM.copyWith(fontSize: 24, height: 1.2),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '“$foodName” akan dibatalkan dan porsinya dikembalikan ke donasi.',
-              textAlign: TextAlign.center,
-              style: KlaimText.bodyM.copyWith(color: KlaimColors.muted),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Klaim yang dibatalkan tidak bisa dipulihkan.',
-              textAlign: TextAlign.center,
-              style: KlaimText.caption.copyWith(color: KlaimColors.red),
-            ),
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 54,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: KlaimColors.green,
-                        side: const BorderSide(
-                          color: KlaimColors.green,
-                          width: 2,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            KlaimRadius.control,
-                          ),
-                        ),
-                        textStyle: KlaimText.button,
-                      ),
-                      child: const Text('Batal'),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SizedBox(
-                    height: 54,
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: KlaimColors.red,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            KlaimRadius.control,
-                          ),
-                        ),
-                        textStyle: KlaimText.button,
-                      ),
-                      child: const Text('Ya, batalkan'),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _DetailError extends StatelessWidget {
   const _DetailError({required this.error, required this.onRetry});
