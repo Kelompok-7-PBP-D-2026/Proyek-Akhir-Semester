@@ -7,6 +7,9 @@ import 'donation.dart';
 import 'donation_form_screen.dart';
 import 'donation_service.dart';
 
+import '../klaim/klaim.dart';
+import '../klaim/klaim_form_screen.dart';
+
 class DonationDetailScreen extends StatefulWidget {
   const DonationDetailScreen({
     super.key,
@@ -100,6 +103,15 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _claim(Donation donation) async {
+    final claim = await Navigator.of(context).push<Claim>(
+      MaterialPageRoute(
+        builder: (_) => KlaimFormScreen(donationId: donation.id),
+      ),
+    );
+    if (claim != null && mounted) _retry();
   }
 
   void _retry() {
@@ -244,6 +256,28 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
                         ],
                       ),
                     ),
+                    if (_session.user?['role'] != 'donor') ...[
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: FilledButton(
+                          onPressed:
+                              donation.portionCount > 0 &&
+                                  donation.pickupEndsAt.isAfter(DateTime.now())
+                              ? () => _claim(donation)
+                              : null,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xfff86015),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text('Klaim makanan'),
+                        ),
+                      ),
+                    ],
                     if (_session.user?['role'] == 'donor' &&
                         donation.canEdit) ...[
                       const SizedBox(height: 16),
