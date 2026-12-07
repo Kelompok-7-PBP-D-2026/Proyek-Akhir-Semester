@@ -10,6 +10,16 @@ import 'package:mbg_mobile/screens/venue/venue_detail_screen.dart';
 import 'package:mbg_mobile/screens/venue/venue.dart';
 import 'package:mbg_mobile/screens/venue/venue_service.dart';
 
+/// Sesi tiruan untuk layar venue: [role] null berarti belum login.
+AuthSession _venueSession(String? role) {
+  final session = AuthSession(
+    baseUrl: Uri.parse('https://example.com'),
+    client: MockClient((_) async => http.Response('{}', 200)),
+  );
+  if (role != null) session.user = {'role': role};
+  return session;
+}
+
 void main() {
   testWidgets('module list uses authenticated client', (tester) async {
     final requests = <http.Request>[];
@@ -58,7 +68,11 @@ void main() {
     final service = VenueService(
       client: MockClient((_) async => http.Response('[]', 200)),
     );
-    await tester.pumpWidget(MaterialApp(home: VenueScreen(service: service)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VenueScreen(service: service, session: _venueSession('donor')),
+      ),
+    );
     await tester.tap(find.text('Tambah venue'));
     await tester.pumpAndSettle();
     expect(
@@ -78,7 +92,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpWidget(MaterialApp(home: VenueScreen(service: service)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VenueScreen(service: service, session: _venueSession('donor')),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Daftar'));
     await tester.pumpAndSettle();
