@@ -4,7 +4,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'auth/auth_session.dart';
 import 'screens/donasi/donasi_screen.dart';
 import 'screens/home/home_screen.dart';
+import 'screens/home/landing_screen.dart';
 import 'screens/klaim/klaim_screen.dart';
+import 'screens/laporan/laporan_screen.dart';
+import 'screens/profil/donor_list_screen.dart';
 import 'screens/profil/profil_screen.dart';
 import 'screens/venue/venue_screen.dart';
 
@@ -35,12 +38,16 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   late final AuthSession session = widget.session ?? sharedSession;
   int index = 0;
+  bool restoring = false;
 
   @override
   void initState() {
     super.initState();
     if (session.user == null) {
-      session.restore().catchError((Object _) {});
+      restoring = true;
+      session.restore().catchError((Object _) {}).whenComplete(() {
+        if (mounted) setState(() => restoring = false);
+      });
     }
   }
 
@@ -50,22 +57,67 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: session,
     builder: (context, _) {
+      if (restoring) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      if (session.user == null) {
+        index = 0;
+        return LandingScreen(session: session);
+      }
+      final role = session.user?['role'];
+      if (role != 'donor' && role != 'penerima' && role != 'admin') {
+        return Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Peran akun belum tersedia. Hubungi tim aplikasi.',
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ProfilScreen(session: session),
+                      ),
+                    ),
+                    child: const Text('Buka profil atau keluar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       final donor = session.user?['role'] == 'donor';
-      final pages = <Widget>[
-        HomeScreen(session: session, onNavigate: openTab),
-        DonasiScreen(session: session),
-        const KlaimScreen(),
-        const VenueScreen(),
-        ProfilScreen(session: session),
-      ];
-      final labels = [
-        'Beranda',
-        donor ? 'Donasi' : 'Makanan',
-        donor ? 'Klaim masuk' : 'Klaim',
-        'Venue',
-        'Profil',
-      ];
-      final icons = ['home', 'food', donor ? 'inbox' : 'ticket', 'pin', 'user'];
+      final admin = role == 'admin';
+      final pages = admin
+          ? <Widget>[
+              AdminHomeScreen(session: session, onNavigate: openTab),
+              const VenueScreen(),
+              const LaporanScreen(),
+              DonorListScreen(session: session),
+              ProfilScreen(session: session),
+            ]
+          : <Widget>[
+              HomeScreen(session: session, onNavigate: openTab),
+              DonasiScreen(session: session),
+              const KlaimScreen(),
+              const VenueScreen(),
+              ProfilScreen(session: session),
+            ];
+      final labels = admin
+          ? ['Beranda', 'Venue', 'Laporan', 'Donor', 'Profil']
+          : [
+              'Beranda',
+              donor ? 'Donasi' : 'Makanan',
+              donor ? 'Klaim masuk' : 'Klaim',
+              'Venue',
+              'Profil',
+            ];
+      final icons = admin
+          ? ['home', 'pin', 'chart', 'users', 'user']
+          : ['home', 'food', donor ? 'inbox' : 'ticket', 'pin', 'user'];
       return Scaffold(
         body: pages[index],
         bottomNavigationBar: Container(
