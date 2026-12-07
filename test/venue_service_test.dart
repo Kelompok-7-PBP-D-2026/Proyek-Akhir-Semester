@@ -154,6 +154,30 @@ void main() {
       );
     });
 
+    test('409 membawa pesan penolakan hapus dari server', () {
+      final client = MockClient((_) async {
+        return http.Response(
+          jsonEncode({
+            'detail':
+                'Ada 2 donasi aktif di venue ini. Pindahkan lokasinya dulu.',
+          }),
+          409,
+          headers: _json,
+        );
+      });
+
+      expect(
+        _service(client).deleteVenue(1),
+        throwsA(
+          isA<VenueConflictException>().having(
+            (e) => e.message,
+            'message',
+            'Ada 2 donasi aktif di venue ini. Pindahkan lokasinya dulu.',
+          ),
+        ),
+      );
+    });
+
     test('searchAddress memakai User-Agent dan melewati hasil rusak', () async {
       final client = MockClient((request) async {
         expect(request.url.host, 'nominatim.openstreetmap.org');

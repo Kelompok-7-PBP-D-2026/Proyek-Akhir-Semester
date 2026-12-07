@@ -17,6 +17,7 @@ import 'venue_form_screen.dart';
 import 'venue_geo.dart';
 import 'venue_location.dart';
 import 'venue_map.dart';
+import 'venue_permissions.dart';
 import 'venue_service.dart';
 import 'venue_widgets.dart';
 
@@ -32,17 +33,21 @@ class _VenueData {
 }
 
 class VenueScreen extends StatefulWidget {
-  const VenueScreen({super.key, this.service});
+  const VenueScreen({super.key, this.service, this.session});
 
   final VenueService? service;
+
+  /// Sesi login yang dipakai; default [sharedSession]. Diganti oleh tes.
+  final AuthSession? session;
 
   @override
   State<VenueScreen> createState() => _VenueScreenState();
 }
 
 class _VenueScreenState extends State<VenueScreen> {
+  late final AuthSession _session = widget.session ?? sharedSession;
   late final VenueService _service =
-      widget.service ?? VenueService(client: sharedSession.moduleClient);
+      widget.service ?? VenueService(client: _session.moduleClient);
   final DonationService _donationService = DonationService();
   final TextEditingController _searchController = TextEditingController();
 
@@ -58,6 +63,7 @@ class _VenueScreenState extends State<VenueScreen> {
     super.initState();
     _data = _load();
     _locate();
+    _restoreSession();
   }
 
   @override
@@ -96,7 +102,22 @@ class _VenueScreenState extends State<VenueScreen> {
     }
   }
 
+  /// Pulihkan sesi login bila belum ada. Gagal tidak masalah: daftar venue
+  /// bersifat publik, tampilan hanya menyembunyikan tombol kelola.
+  Future<void> _restoreSession() async {
+    if (_session.user != null) return;
+    try {
+      await _session.restore();
+    } catch (_) {
+      // Abaikan.
+    }
+  }
+
   Future<void> _addVenue() async {
+    if (!canManageVenues(_session.user)) {
+      showVenueSnackBar(context, venueLoginHint);
+      return;
+    }
     final created = await Navigator.of(context).push<Venue>(
       MaterialPageRoute(builder: (_) => VenueFormScreen(service: _service)),
     );
@@ -111,6 +132,7 @@ class _VenueScreenState extends State<VenueScreen> {
           donations: donations,
           user: _user,
           service: _service,
+          canManage: canManageVenues(_session.user),
         ),
       ),
     );
@@ -142,36 +164,44 @@ class _VenueScreenState extends State<VenueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: VenueColors.page,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addVenue,
-        backgroundColor: VenueColors.carrot,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah venue'),
-      ),
-      body: SafeArea(
-        child: FutureBuilder<_VenueData>(
-          future: _data,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return _ErrorState(
-                message: describeVenueError(snapshot.error!),
-                onRetry: _refresh,
-              );
-            }
-            return _buildContent(snapshot.data!);
-          },
-        ),
-      ),
+    return AnimatedBuilder(
+      animation: _session,
+      builder: (context, _) {
+        final canManage = canManageVenues(_session.user);
+        return Scaffold(
+          backgroundColor: VenueColors.page,
+          floatingActionButton: canManage
+              ? FloatingActionButton.extended(
+                  onPressed: _addVenue,
+                  backgroundColor: VenueColors.carrot,
+                  foregroundColor: Colors.white,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tambah venue'),
+                )
+              : null,
+          body: SafeArea(
+            child: FutureBuilder<_VenueData>(
+              future: _data,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return _ErrorState(
+                    message: describeVenueError(snapshot.error!),
+                    onRetry: _refresh,
+                  );
+                }
+                return _buildContent(snapshot.data!, canManage);
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildContent(_VenueData data) {
+  Widget _buildContent(_VenueData data, bool canManage) {
     final filtered = data.venues.where(_matches).toList();
     final now = DateTime.now();
     final hasFilter = _query.isNotEmpty || _unit.isNotEmpty;
@@ -230,7 +260,11 @@ class _VenueScreenState extends State<VenueScreen> {
           _buildChips(data.venues),
           const SizedBox(height: 14),
           if (filtered.isEmpty)
-            _EmptyVenues(hasFilter: hasFilter, onAdd: _addVenue)
+            _EmptyVenues(
+              hasFilter: hasFilter,
+              canManage: canManage,
+              onAdd: _addVenue,
+            )
           else
             for (final venue in filtered)
               _VenueCard(
@@ -424,9 +458,14 @@ class _VenueCard extends StatelessWidget {
 
 /// Figma 4E: pencarian venue kosong.
 class _EmptyVenues extends StatelessWidget {
-  const _EmptyVenues({required this.hasFilter, required this.onAdd});
+  const _EmptyVenues({
+    required this.hasFilter,
+    required this.canManage,
+    required this.onAdd,
+  });
 
   final bool hasFilter;
+  final bool canManage;
   final VoidCallback onAdd;
 
   @override
@@ -458,18 +497,24 @@ class _EmptyVenues extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Coba kata kunci lain, atau tambahkan venue baru lewat pencarian alamat.',
+          Text(
+            canManage
+                ? 'Coba kata kunci lain, atau tambahkan venue baru lewat pencarian alamat.'
+                : 'Coba kata kunci lain.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: VenueColors.muted),
+            style: const TextStyle(color: VenueColors.muted),
           ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onAdd,
-            style: FilledButton.styleFrom(backgroundColor: VenueColors.forest),
-            icon: const Icon(Icons.add),
-            label: const Text('Tambah venue'),
-          ),
+          if (canManage) ...[
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onAdd,
+              style: FilledButton.styleFrom(
+                backgroundColor: VenueColors.forest,
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah venue'),
+            ),
+          ],
         ],
       ),
     );
