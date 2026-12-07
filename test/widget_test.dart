@@ -22,6 +22,6 @@ void main() {
     // Pindah tab Donasi dan pastikan AppBar halamannya muncul.
     await tester.tap(find.text('Donasi'));
     await tester.pumpAndSettle();
-    expect(find.text('Makanan tersedia'), findsOneWidget);
+    expect(find.text('MAKANAN TERSEDIA'), findsOneWidget);
   });
 }
