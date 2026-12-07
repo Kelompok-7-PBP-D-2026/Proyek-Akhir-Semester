@@ -10,7 +10,7 @@ import 'donation_service.dart';
 
 export 'donation_form_input.dart';
 
-/// Form mandiri. Penyimpanan baru dipasang setelah sesi bersama tersedia.
+/// Form untuk membuat atau mengubah donasi melalui callback penyimpanan.
 class DonationFormScreen extends StatefulWidget {
   const DonationFormScreen({
     super.key,

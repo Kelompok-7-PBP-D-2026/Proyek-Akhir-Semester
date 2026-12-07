@@ -7,6 +7,44 @@ import 'package:mbg_mobile/screens/donasi/donation_service.dart';
 import 'package:mbg_mobile/screens/venue/venue_service.dart';
 
 void main() {
+  testWidgets('failed requests show a friendly message and can be retried', (
+    tester,
+  ) async {
+    var attempts = 0;
+    final service = DonationService(
+      client: MockClient((_) async {
+        attempts++;
+        if (attempts == 1) {
+          throw http.ClientException(
+            'detail teknis rahasia',
+            Uri.parse('https://example.com'),
+          );
+        }
+        return http.Response('[]', 200);
+      }),
+    );
+    final venues = VenueService(
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonasiScreen(service: service, venueService: venues),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Periksa koneksi internet dan coba lagi sebentar.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('detail teknis rahasia'), findsNothing);
+    await tester.ensureVisible(find.text('Coba lagi').last);
+    await tester.tap(find.text('Coba lagi').last);
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.text('Belum ada donasi di sini'), findsOneWidget);
+  });
+
   for (final size in [const Size(320, 700), const Size(800, 1000)]) {
     testWidgets('donation card displays API data at width ${size.width}', (
       tester,

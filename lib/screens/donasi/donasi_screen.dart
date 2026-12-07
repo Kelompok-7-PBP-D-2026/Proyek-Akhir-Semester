@@ -653,6 +653,15 @@ class _RequestError extends StatelessWidget {
   final Future<void> Function() onRetry;
   final Object? error;
 
+  String get _message {
+    final failure = error;
+    if (failure is DonationRequestException &&
+        (failure.statusCode == 401 || failure.statusCode == 403)) {
+      return 'Sesi atau hak akses tidak tersedia. Silakan login kembali.';
+    }
+    return 'Periksa koneksi internet dan coba lagi sebentar.';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -665,7 +674,7 @@ class _RequestError extends StatelessWidget {
             const SizedBox(height: 16),
             const Text('Donasi belum dapat dimuat.'),
             const SizedBox(height: 8),
-            Text('$error', textAlign: TextAlign.center),
+            Text(_message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () => onRetry(),
