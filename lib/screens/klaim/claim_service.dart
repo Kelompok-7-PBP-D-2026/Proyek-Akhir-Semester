@@ -131,11 +131,16 @@ class ClaimService {
   // ---- penerima ----
 
   /// GET /klaim/api/claim/ : klaim milik penerima yang login.
-  Future<PagedResult<Claim>> fetchClaims({String? status, int page = 1}) async {
+  Future<PagedResult<Claim>> fetchClaims({
+    String? status,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
     final data = await _send(
       'GET',
       _uri('/klaim/api/claim/', {
         'page': '$page',
+        'page_size': '$pageSize',
         if (status != null && status.isNotEmpty) 'status': status,
       }),
     );
