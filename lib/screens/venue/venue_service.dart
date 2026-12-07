@@ -54,6 +54,17 @@ class VenueValidationException extends VenueRequestException {
   String toString() => message;
 }
 
+/// Respons 409: aksi bentrok dengan data lain, misalnya menghapus venue yang
+/// masih punya donasi aktif (pesan dari server ada di [message]).
+class VenueConflictException extends VenueRequestException {
+  const VenueConflictException(this.message) : super(409);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Pesan yang aman ditampilkan ke pengguna untuk error apa pun.
 String describeVenueError(Object error) {
   if (error is VenueRequestException) return error.toString();
@@ -147,6 +158,7 @@ class VenueService {
     final code = response.statusCode;
     if (code == 401 || code == 403) return VenueAuthException(code);
     if (code == 400) return VenueValidationException(_firstMessage(response));
+    if (code == 409) return VenueConflictException(_firstMessage(response));
     return VenueRequestException(code);
   }
 

@@ -22,7 +22,7 @@ class VenueDetailScreen extends StatefulWidget {
     this.donations,
     this.user,
     this.service,
-    this.canManage = true,
+    this.canManage = false,
   });
 
   final Venue venue;
@@ -32,8 +32,8 @@ class VenueDetailScreen extends StatefulWidget {
   final UserLocation? user;
   final VenueService? service;
 
-  /// Menampilkan tombol Hapus dan Edit. Ubah sesuai peran (admin/donor) bila
-  /// login sudah tersedia di aplikasi; server tetap menolak peran lain.
+  /// Menampilkan tombol Hapus dan Edit (admin/donor yang sudah login, lihat
+  /// venue_permissions.dart). Server tetap menolak peran lain.
   final bool canManage;
 
   @override
