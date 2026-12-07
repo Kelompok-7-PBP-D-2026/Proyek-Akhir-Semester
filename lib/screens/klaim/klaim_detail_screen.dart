@@ -14,16 +14,19 @@ import 'klaim_ui.dart';
 
 /// Pop dengan `true` bila klaim berubah (dibatalkan).
 class KlaimDetailScreen extends StatefulWidget {
-  const KlaimDetailScreen({super.key, required this.claimId});
+  const KlaimDetailScreen({super.key, required this.claimId, this.service});
 
   final int claimId;
+
+  /// Untuk pengujian; bawaannya memakai [claimService] bersama.
+  final ClaimService? service;
 
   @override
   State<KlaimDetailScreen> createState() => _KlaimDetailScreenState();
 }
 
 class _KlaimDetailScreenState extends State<KlaimDetailScreen> {
-  final ClaimService _service = claimService;
+  late final ClaimService _service = widget.service ?? claimService;
   late Future<Claim> _claim;
   bool _cancelling = false;
   bool _changed = false;

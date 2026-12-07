@@ -9,7 +9,10 @@ import 'klaim_detail_screen.dart';
 import 'klaim_ui.dart';
 
 class KlaimSayaScreen extends StatefulWidget {
-  const KlaimSayaScreen({super.key});
+  const KlaimSayaScreen({super.key, this.service});
+
+  /// Untuk pengujian; bawaannya memakai [claimService] bersama.
+  final ClaimService? service;
 
   @override
   State<KlaimSayaScreen> createState() => _KlaimSayaScreenState();
@@ -24,7 +27,7 @@ class _KlaimSayaScreenState extends State<KlaimSayaScreen> {
     ('expired', 'Kedaluwarsa'),
   ];
 
-  final ClaimService _service = claimService;
+  late final ClaimService _service = widget.service ?? claimService;
   late Future<PagedResult<Claim>> _claims;
   String _status = '';
 
@@ -48,7 +51,9 @@ class _KlaimSayaScreenState extends State<KlaimSayaScreen> {
 
   Future<void> _openDetail(Claim claim) async {
     await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => KlaimDetailScreen(claimId: claim.id)),
+      MaterialPageRoute(
+        builder: (_) => KlaimDetailScreen(claimId: claim.id, service: _service),
+      ),
     );
     if (mounted) _refresh();
   }

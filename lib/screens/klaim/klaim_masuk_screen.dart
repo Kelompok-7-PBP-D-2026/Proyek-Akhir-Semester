@@ -8,7 +8,10 @@ import 'klaim.dart';
 import 'klaim_ui.dart';
 
 class KlaimMasukScreen extends StatefulWidget {
-  const KlaimMasukScreen({super.key});
+  const KlaimMasukScreen({super.key, this.service});
+
+  /// Untuk pengujian; bawaannya memakai [claimService] bersama.
+  final ClaimService? service;
 
   @override
   State<KlaimMasukScreen> createState() => _KlaimMasukScreenState();
@@ -30,7 +33,7 @@ class _KlaimMasukScreenState extends State<KlaimMasukScreen> {
     ('cancelled', 'Dibatalkan'),
   ];
 
-  final ClaimService _service = claimService;
+  late final ClaimService _service = widget.service ?? claimService;
   late Future<_IncomingData> _data;
   String _status = '';
 

@@ -9,24 +9,28 @@ import 'klaim_saya_screen.dart';
 import 'klaim_ui.dart';
 
 class KlaimScreen extends StatefulWidget {
-  const KlaimScreen({super.key});
+  const KlaimScreen({super.key, this.service});
+
+  /// Untuk pengujian; bawaannya memakai [claimService] bersama.
+  final ClaimService? service;
 
   @override
   State<KlaimScreen> createState() => _KlaimScreenState();
 }
 
 class _KlaimScreenState extends State<KlaimScreen> {
+  late final ClaimService _service = widget.service ?? claimService;
   late Future<String?> _role;
 
   @override
   void initState() {
     super.initState();
-    _role = claimService.fetchRole();
+    _role = _service.fetchRole();
   }
 
   void _retry() {
     setState(() {
-      _role = claimService.fetchRole();
+      _role = _service.fetchRole();
     });
   }
 
@@ -55,9 +59,9 @@ class _KlaimScreenState extends State<KlaimScreen> {
         }
         switch (snapshot.data) {
           case 'donor':
-            return const KlaimMasukScreen();
+            return KlaimMasukScreen(service: widget.service);
           case 'penerima':
-            return const KlaimSayaScreen();
+            return KlaimSayaScreen(service: widget.service);
           default:
             return _Notice(
               icon: Icons.person_outline,
