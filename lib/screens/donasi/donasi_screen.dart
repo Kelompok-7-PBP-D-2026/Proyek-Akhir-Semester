@@ -8,6 +8,9 @@ import 'package:provider/provider.dart';
 import '../../config/api_config.dart';
 import '../../auth/auth_session.dart';
 import '../venue/venue_service.dart';
+import '../klaim/claim_service.dart';
+import '../klaim/klaim.dart';
+import '../klaim/klaim_form_screen.dart';
 import 'donation.dart';
 import 'donation_cache.dart';
 import 'donation_controller.dart';
@@ -178,7 +181,7 @@ class _DonasiScreenState extends State<DonasiScreen> {
                       padding: const EdgeInsets.all(16),
                       children: [
                         const Text(
-                          'TEMUKAN MAKANAN',
+                          'HARI INI',
                           style: TextStyle(
                             color: Color(0xfff86015),
                             fontSize: 11,
@@ -195,12 +198,13 @@ class _DonasiScreenState extends State<DonasiScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        const _FilterLabel('Cari makanan'),
+                        const SizedBox(height: 6),
                         TextField(
                           controller: _searchController,
                           onChanged: controller.search,
                           decoration: InputDecoration(
-                            labelText: 'Cari makanan',
-                            hintText: 'Cari nama makanan',
+                            hintText: 'Cari nama makanan…',
                             prefixIcon: Padding(
                               padding: const EdgeInsets.all(15),
                               child: SvgPicture.asset(
@@ -219,105 +223,119 @@ class _DonasiScreenState extends State<DonasiScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: FutureBuilder<List<String>>(
-                                future: _locations,
-                                builder: (context, snapshot) {
-                                  if (snapshot.hasError) {
-                                    return Row(
-                                      children: [
-                                        const Expanded(
-                                          child: Text(
-                                            'Lokasi belum dapat dimuat.',
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const _FilterLabel('Lokasi'),
+                                  const SizedBox(height: 6),
+                                  FutureBuilder<List<String>>(
+                                    future: _locations,
+                                    builder: (context, snapshot) {
+                                      if (snapshot.hasError) {
+                                        return Row(
+                                          children: [
+                                            const Expanded(
+                                              child: Text(
+                                                'Lokasi belum dapat dimuat.',
+                                              ),
+                                            ),
+                                            TextButton(
+                                              onPressed: () => setState(() {
+                                                _locations = _fetchLocations();
+                                              }),
+                                              child: const Text('Coba lagi'),
+                                            ),
+                                          ],
+                                        );
+                                      }
+                                      final names = snapshot.data ?? [];
+                                      return DropdownButtonFormField<String>(
+                                        key: ValueKey(controller.location),
+                                        initialValue:
+                                            names.contains(controller.location)
+                                            ? controller.location
+                                            : '',
+                                        isExpanded: true,
+                                        decoration: InputDecoration(
+                                          prefixIcon: Padding(
+                                            padding: const EdgeInsets.all(15),
+                                            child: SvgPicture.asset(
+                                              'assets/donasi/pin.svg',
+                                            ),
+                                          ),
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                         ),
-                                        TextButton(
-                                          onPressed: () => setState(() {
-                                            _locations = _fetchLocations();
-                                          }),
-                                          child: const Text('Coba lagi'),
-                                        ),
-                                      ],
-                                    );
-                                  }
-                                  final names = snapshot.data ?? [];
-                                  return DropdownButtonFormField<String>(
-                                    key: ValueKey(controller.location),
-                                    initialValue:
-                                        names.contains(controller.location)
-                                        ? controller.location
-                                        : '',
+                                        items: [
+                                          const DropdownMenuItem(
+                                            value: '',
+                                            child: Text('Semua lokasi'),
+                                          ),
+                                          for (final name in names)
+                                            DropdownMenuItem(
+                                              value: name,
+                                              child: Text(
+                                                name,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                        ],
+                                        onChanged: snapshot.hasData
+                                            ? (value) => controller.setFilters(
+                                                location: value,
+                                              )
+                                            : null,
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const _FilterLabel('Waktu'),
+                                  const SizedBox(height: 6),
+                                  DropdownButtonFormField<String>(
+                                    key: ValueKey('time-${controller.time}'),
+                                    initialValue: controller.time,
                                     isExpanded: true,
                                     decoration: InputDecoration(
-                                      labelText: 'Lokasi',
-                                      prefixIcon: Padding(
-                                        padding: const EdgeInsets.all(15),
-                                        child: SvgPicture.asset(
-                                          'assets/donasi/pin.svg',
-                                        ),
-                                      ),
                                       filled: true,
                                       fillColor: Colors.white,
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                     ),
-                                    items: [
-                                      const DropdownMenuItem(
+                                    items: const [
+                                      DropdownMenuItem(
                                         value: '',
-                                        child: Text('Semua lokasi'),
+                                        child: Text('Semua waktu'),
                                       ),
-                                      for (final name in names)
-                                        DropdownMenuItem(
-                                          value: name,
-                                          child: Text(
-                                            name,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
+                                      DropdownMenuItem(
+                                        value: 'hari_ini',
+                                        child: Text('Hari ini'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'besok',
+                                        child: Text('Besok'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'pekan_ini',
+                                        child: Text('Pekan ini'),
+                                      ),
                                     ],
-                                    onChanged: snapshot.hasData
-                                        ? (value) => controller.setFilters(
-                                            location: value,
-                                          )
-                                        : null,
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                key: ValueKey('time-${controller.time}'),
-                                initialValue: controller.time,
-                                isExpanded: true,
-                                decoration: InputDecoration(
-                                  labelText: 'Waktu',
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                items: const [
-                                  DropdownMenuItem(
-                                    value: '',
-                                    child: Text('Semua waktu'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'hari_ini',
-                                    child: Text('Hari ini'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'besok',
-                                    child: Text('Besok'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'pekan_ini',
-                                    child: Text('Pekan ini'),
+                                    onChanged: (value) =>
+                                        controller.setFilters(time: value),
                                   ),
                                 ],
-                                onChanged: (value) =>
-                                    controller.setFilters(time: value),
                               ),
                             ),
                           ],
@@ -400,6 +418,7 @@ class _DonasiScreenState extends State<DonasiScreen> {
                                 service: _controller.service,
                                 session: _session,
                                 onChanged: _onDonationChanged,
+                                onRefresh: _refresh,
                               ),
                             ),
                         ],
@@ -416,18 +435,64 @@ class _DonasiScreenState extends State<DonasiScreen> {
   }
 }
 
+class _FilterLabel extends StatelessWidget {
+  const _FilterLabel(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) => Text(
+    label,
+    style: const TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.bold,
+      color: Color(0xff19532b),
+    ),
+  );
+}
+
 class _DonationCard extends StatelessWidget {
   const _DonationCard({
     required this.donation,
     required this.service,
     required this.session,
     required this.onChanged,
+    required this.onRefresh,
   });
 
   final Donation donation;
   final DonationService service;
   final AuthSession session;
   final Future<void> Function() onChanged;
+  final Future<void> Function() onRefresh;
+
+  Future<void> _openDetail(BuildContext context) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DonationDetailScreen(
+          id: donation.id,
+          service: service,
+          session: session,
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (changed == true) {
+      await onChanged();
+    } else {
+      await onRefresh();
+    }
+  }
+
+  Future<void> _openClaim(BuildContext context) async {
+    final claim = await Navigator.of(context).push<Claim>(
+      MaterialPageRoute(
+        builder: (_) => KlaimFormScreen(
+          donationId: donation.id,
+          service: ClaimService(client: session.moduleClient),
+        ),
+      ),
+    );
+    if (claim != null && context.mounted) await onRefresh();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -445,20 +510,7 @@ class _DonationCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () async {
-          final changed = await Navigator.of(context).push<bool>(
-            MaterialPageRoute(
-              builder: (_) => DonationDetailScreen(
-                id: donation.id,
-                service: service,
-                session: session,
-              ),
-            ),
-          );
-          if (changed == true) {
-            await onChanged();
-          }
-        },
+        onTap: () => _openDetail(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -500,32 +552,68 @@ class _DonationCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xffd42518),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      'Sebelum ${_formatDateTime(donation.pickupEndsAt)} WIB',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xffd42518),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Sebelum ${_formatDateTime(donation.pickupEndsAt)} WIB',
+                                style: const TextStyle(
+                                  color: Color(0xfff3e8cc),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () => _openDetail(context),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xffffca26),
+                          foregroundColor: const Color(0xff0f2e19),
+                          textStyle: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text('Lihat detail'),
+                      ),
+                    ],
                   ),
-                  if (donation.note.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      donation.note,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                  if (session.user?['role'] == 'penerima')
+                    FilledButton(
+                      onPressed:
+                          donation.portionCount > 0 &&
+                              donation.pickupEndsAt.isAfter(DateTime.now())
+                          ? () => _openClaim(context)
+                          : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xfff86015),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text('Klaim'),
                     ),
-                  ],
                 ],
               ),
             ),

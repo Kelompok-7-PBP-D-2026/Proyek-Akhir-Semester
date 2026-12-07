@@ -242,6 +242,16 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
+                    const Text(
+                      'DONASI',
+                      style: TextStyle(
+                        color: Color(0xfff86015),
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       edit ? 'EDIT DONASI' : 'BUAT DONASI',
                       style: const TextStyle(
@@ -358,43 +368,55 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                             },
                           ),
                           const SizedBox(height: 12),
-                          FormField<DateTime>(
-                            validator: (_) => _start == null
-                                ? 'Pilih waktu mulai.'
-                                : _serverErrors['waktu_tersedia'],
-                            builder: (field) => _TimeField(
-                              label: 'Tersedia mulai',
-                              value: _start,
-                              error: field.errorText,
-                              onTap: () async {
-                                await _pickTime(true);
-                                if (mounted) field.didChange(_start);
-                              },
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          FormField<DateTime>(
-                            validator: (_) {
-                              if (_end == null) {
-                                return 'Pilih batas pengambilan.';
-                              }
-                              if (_start != null && !_end!.isAfter(_start!)) {
-                                return 'Batas harus setelah waktu mulai.';
-                              }
-                              if (!_end!.isAfter(DateTime.now().toUtc())) {
-                                return 'Batas harus di masa depan.';
-                              }
-                              return _serverErrors['waktu_akhir_pengambilan'];
-                            },
-                            builder: (field) => _TimeField(
-                              label: 'Batas pengambilan',
-                              value: _end,
-                              error: field.errorText,
-                              onTap: () async {
-                                await _pickTime(false);
-                                if (mounted) field.didChange(_end);
-                              },
-                            ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: FormField<DateTime>(
+                                  validator: (_) => _start == null
+                                      ? 'Pilih waktu mulai.'
+                                      : _serverErrors['waktu_tersedia'],
+                                  builder: (field) => _TimeField(
+                                    label: 'Tersedia mulai',
+                                    value: _start,
+                                    error: field.errorText,
+                                    onTap: () async {
+                                      await _pickTime(true);
+                                      if (mounted) field.didChange(_start);
+                                    },
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: FormField<DateTime>(
+                                  validator: (_) {
+                                    if (_end == null) {
+                                      return 'Pilih batas pengambilan.';
+                                    }
+                                    if (_start != null &&
+                                        !_end!.isAfter(_start!)) {
+                                      return 'Batas harus setelah waktu mulai.';
+                                    }
+                                    if (!_end!.isAfter(
+                                      DateTime.now().toUtc(),
+                                    )) {
+                                      return 'Batas harus di masa depan.';
+                                    }
+                                    return _serverErrors['waktu_akhir_pengambilan'];
+                                  },
+                                  builder: (field) => _TimeField(
+                                    label: 'Berakhir',
+                                    value: _end,
+                                    error: field.errorText,
+                                    onTap: () async {
+                                      await _pickTime(false);
+                                      if (mounted) field.didChange(_end);
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 12),
                           FutureBuilder<List<String>>(
@@ -463,12 +485,46 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                           style: const TextStyle(color: Color(0xffb00020)),
                         ),
                       ),
-                    FilledButton(
-                      onPressed: _saving ? null : _save,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xfff86015),
-                      ),
-                      child: Text(_saving ? 'Menyimpan…' : 'Simpan donasi'),
+                    Row(
+                      children: [
+                        OutlinedButton(
+                          onPressed: _saving
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xff19532b),
+                            side: const BorderSide(
+                              color: Color(0xff19532b),
+                              width: 2,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 14,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text('Batal'),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: _saving ? null : _save,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xfff86015),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: Text(
+                              _saving ? 'Menyimpan…' : 'Simpan donasi',
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -497,8 +553,8 @@ class _TimeField extends StatelessWidget {
     final wib = value?.toUtc().add(const Duration(hours: 7));
     String two(int number) => number.toString().padLeft(2, '0');
     final text = wib == null
-        ? 'Pilih tanggal dan waktu WIB'
-        : '${two(wib.day)}/${two(wib.month)}/${wib.year} ${two(wib.hour)}:${two(wib.minute)} WIB';
+        ? 'Pilih waktu'
+        : '${two(wib.day)}/${two(wib.month)} ${two(wib.hour)}:${two(wib.minute)}';
     return InkWell(
       onTap: onTap,
       child: InputDecorator(
@@ -507,7 +563,7 @@ class _TimeField extends StatelessWidget {
           errorText: error,
           suffixIcon: const Icon(Icons.calendar_today_outlined),
         ),
-        child: Text(text),
+        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
   }

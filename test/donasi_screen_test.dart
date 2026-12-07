@@ -39,6 +39,7 @@ void main() {
     );
     expect(find.textContaining('detail teknis rahasia'), findsNothing);
     await tester.ensureVisible(find.text('Coba lagi').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Coba lagi').last);
     await tester.pumpAndSettle();
     expect(attempts, 2);
