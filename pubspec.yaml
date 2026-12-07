@@ -66,6 +66,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/donasi/
+    - assets/home/
   fonts:
     - family: DonationPoppins
       fonts:
