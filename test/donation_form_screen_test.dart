@@ -150,10 +150,45 @@ void main() {
     await tester.tap(find.text('Simpan donasi'));
     await tester.pumpAndSettle();
     expect(find.text('Nama makanan wajib diisi.'), findsOneWidget);
-    expect(find.text('Masukkan porsi 1–2.147.483.647.'), findsOneWidget);
+    expect(find.text('Jumlah porsi wajib diisi.'), findsOneWidget);
     expect(find.text('Pilih waktu mulai.'), findsOneWidget);
     expect(submitted, false);
   });
+
+  // Tiap nilai yang tidak valid harus memberi alasan spesifik dan tidak submit.
+  for (final entry in {
+    '-': 'Masukkan jumlah porsi berupa angka bulat.',
+    '-1': 'Jumlah porsi minimal 1.',
+    '0': 'Jumlah porsi minimal 1.',
+    '2147483648': 'Jumlah porsi melebihi maksimal 2.147.483.647.',
+  }.entries) {
+    testWidgets('portion input ${entry.key} explains the invalid value', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var submitted = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DonationFormScreen(
+            venueService: venues(),
+            onSubmit: (_) async {
+              submitted = true;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).at(1), entry.key);
+      await tester.ensureVisible(find.text('Simpan donasi'));
+      await tester.tap(find.text('Simpan donasi'));
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value), findsOneWidget);
+      expect(submitted, false);
+    });
+  }
 
   testWidgets('editing can submit zero remaining portions', (tester) async {
     tester.view.physicalSize = const Size(800, 1400);
@@ -189,5 +224,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(captured?.portions, 0);
     expect(captured?.location, 'Fasilkom UI');
+  });
+
+  testWidgets('form handles larger text on a narrow screen', (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.3)),
+          child: child!,
+        ),
+        home: DonationFormScreen(
+          venueService: venues(),
+          onSubmit: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Simpan donasi'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

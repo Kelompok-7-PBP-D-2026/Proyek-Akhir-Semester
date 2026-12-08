@@ -1,3 +1,9 @@
+// HALAMAN DETAIL DONASI
+// Alur baca: ID -> service.fetchDetail -> FutureBuilder -> data porsi/donor/waktu.
+// Aksi donor pemilik: edit atau konfirmasi hapus; penerima dapat membuka form Klaim.
+// Hapus membaca ulang jumlah klaim aktif sebelum konfirmasi, lalu DELETE setelah
+// disetujui. Backend menghapus donasi dan klaim terkait secara atomik.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -11,6 +17,7 @@ import '../klaim/claim_service.dart';
 import '../klaim/klaim.dart';
 import '../klaim/klaim_form_screen.dart';
 
+// Menerima ID objek dan service; data rinci diambil server, bukan hanya salinan kartu.
 class DonationDetailScreen extends StatefulWidget {
   const DonationDetailScreen({
     super.key,
@@ -28,11 +35,14 @@ class DonationDetailScreen extends StatefulWidget {
 }
 
 class _DonationDetailScreenState extends State<DonationDetailScreen> {
+  // Future menyimpan satu proses pengambilan detail. _busy mencegah aksi ganda;
+  // sesi yang sama dipakai oleh Donasi dan modul Klaim.
   late Future<Donation> _future;
   late final AuthSession _session;
   bool _busy = false;
 
   @override
+  // Daftarkan listener sesi dan mulai GET sekali ketika halaman dibuka.
   void initState() {
     super.initState();
     _session = widget.session ?? sharedSession;
@@ -40,6 +50,7 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
     _future = widget.service.fetchDetail(widget.id);
   }
 
+  // Perubahan akun/sesi perlu memuat detail ulang karena canEdit dapat berubah.
   void _onSessionChanged() {
     if (mounted) {
       setState(() {
@@ -49,11 +60,13 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
   }
 
   @override
+  // Hapus listener yang dipasang halaman agar sesi tidak memanggil layar tertutup.
   void dispose() {
     _session.removeListener(_onSessionChanged);
     super.dispose();
   }
 
+  // Form yang sama dipakai untuk edit; callback menentukan operasi PATCH.
   Future<void> _edit(Donation donation) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -68,16 +81,45 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
     if (saved == true && mounted) Navigator.of(context).pop(true);
   }
 
+  // Konfirmasi dulu sebelum DELETE, lalu kembalikan true agar daftar diperbarui.
   Future<void> _delete(Donation donation) async {
+    // Tahap 1: blokir ketukan berulang sambil membaca detail terbaru. Jumlah klaim
+    // harus diketahui; null tidak boleh dianggap 0 karena bisa menyesatkan konfirmasi.
+    if (_busy) return;
+    setState(() => _busy = true);
+    late final Donation latest;
+    try {
+      // Ambil jumlah klaim terbaru sebelum pengguna meninjau konfirmasi.
+      latest = await widget.service.fetchDetail(donation.id);
+      if (latest.activeClaimCount == null) {
+        throw const FormatException('Jumlah klaim belum tersedia.');
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Informasi klaim belum dapat dimuat. Coba lagi.'),
+          ),
+        );
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    // Tahap 2: bottom sheet hanya mengumpulkan pilihan. Batal mengembalikan false;
+    // menutup sheet tanpa memilih juga tidak mengirim DELETE.
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.white,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 600),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 34),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -89,7 +131,7 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               Image.asset(
                 'assets/donasi/delete_illustration.png',
                 width: 122,
@@ -99,19 +141,39 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
               const SizedBox(height: 12),
               const Text(
                 'Hapus donasi ini?',
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontFamily: 'DonationFredoka',
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
+                  fontFamily: 'DonationFredokaOne',
+                  fontSize: 24,
+                  fontWeight: FontWeight.normal,
                   color: Color(0xff19532b),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+              // Nama dan jumlah peringatan berasal dari respons terbaru. Jumlah aktif
+              // berarti banyak klaim pending, bukan total porsinya atau jumlah seluruh riwayat.
               Text(
-                'Donasi ${donation.name} akan dihapus.',
+                '"${latest.name}" akan hilang dari daftar dan tidak bisa dikembalikan.',
                 textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'DonationPoppins',
+                  fontSize: 14,
+                  height: 1.5,
+                  color: Color(0xff4a5d4f),
+                ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              Text(
+                'Ada ${latest.activeClaimCount} klaim aktif yang ikut dibatalkan.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'DonationPoppins',
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xffd42518),
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -119,6 +181,13 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
                       onPressed: () => Navigator.pop(sheetContext, false),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xff19532b),
+                        backgroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        textStyle: const TextStyle(
+                          fontFamily: 'DonationPoppins',
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
                         side: const BorderSide(
                           color: Color(0xff19532b),
                           width: 2,
@@ -136,6 +205,12 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
                       onPressed: () => Navigator.pop(sheetContext, true),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xffd42518),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        textStyle: const TextStyle(
+                          fontFamily: 'DonationPoppins',
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
                         foregroundColor: const Color(0xfff3e8cc),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -151,6 +226,8 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
         ),
       ),
     );
+    // Tahap 3: hanya persetujuan true yang mengirim DELETE. Backend memeriksa
+    // kepemilikan lagi; berhasil -> pop(true), gagal -> tetap tampil dan beri pesan.
     if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
@@ -171,6 +248,7 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
     }
   }
 
+  // Form milik modul Klaim menerima ID donasi dan sesi HTTP yang sama.
   Future<void> _claim(Donation donation) async {
     final claim = await Navigator.of(context).push<Claim>(
       MaterialPageRoute(
@@ -183,6 +261,7 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
     if (claim != null && mounted) _retry();
   }
 
+  // Ganti Future agar FutureBuilder menjalankan siklus loading/error/data yang baru.
   void _retry() {
     setState(() {
       _future = widget.service.fetchDetail(widget.id);
@@ -205,9 +284,12 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
             style: TextStyle(color: Color(0xff19532b)),
           ),
         ),
+        // FutureBuilder memisahkan tampilan loading, error, dan data detail.
         body: FutureBuilder<Donation>(
           future: _future,
           builder: (context, snapshot) {
+            // FutureBuilder membedakan masih menunggu, gagal, dan detail berhasil.
+            // requireData baru dibaca setelah kondisi gagal/menunggu selesai diperiksa.
             if (snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
@@ -298,6 +380,8 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
+                          // Tiga kartu menampilkan total saat ini, stok tersisa, dan porsi pending/diambil
+                          // yang dihitung server. Nilai tidak tersedia ditandai, bukan dibuat-buat.
                           const Text(
                             'Informasi porsi',
                             style: TextStyle(
@@ -417,6 +501,8 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
                     ),
                   ),
                 ),
+                // Aksi tetap di bawah sementara isi detail dapat digulir. Role/canEdit
+                // mengatur visibilitas; API tetap memeriksa izin saat edit/hapus/claim dikirim.
                 if ((_session.user?['role'] == 'donor' && donation.canEdit) ||
                     _session.user?['role'] == 'penerima')
                   Container(
@@ -526,6 +612,7 @@ class _DonationDetailScreenState extends State<DonationDetailScreen> {
   }
 }
 
+// Kartu nilai porsi; null ditampilkan sebagai tanda belum tersedia, berbeda dari 0.
 class _PortionCard extends StatelessWidget {
   const _PortionCard({
     required this.value,
@@ -568,6 +655,7 @@ class _PortionCard extends StatelessWidget {
   );
 }
 
+// Badge status atau batas waktu dengan warna yang dikirim pemanggil.
 class _DetailBadge extends StatelessWidget {
   const _DetailBadge(this.text, this.background, this.foreground);
   final String text;
@@ -591,6 +679,7 @@ class _DetailBadge extends StatelessWidget {
   );
 }
 
+// Wadah putih membulat untuk mengelompokkan informasi yang saling berkaitan.
 class _Panel extends StatelessWidget {
   const _Panel({required this.child});
   final Widget child;
@@ -606,6 +695,7 @@ class _Panel extends StatelessWidget {
   );
 }
 
+// Satu pasangan label dan nilai; Expanded memberi teks ruang untuk membungkus.
 class _DetailRow extends StatelessWidget {
   const _DetailRow(this.label, this.value);
   final String label;
@@ -629,6 +719,7 @@ class _DetailRow extends StatelessWidget {
   );
 }
 
+// Seluruh tanggal pada detail ditampilkan sebagai WIB dengan konversi UTC+7.
 String _wib(DateTime value) {
   final date = value.toUtc().add(const Duration(hours: 7));
   String two(int number) => number.toString().padLeft(2, '0');

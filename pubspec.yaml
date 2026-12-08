@@ -81,6 +81,9 @@ flutter:
     - family: DonationFredoka
       fonts:
         - asset: assets/donasi/fonts/Fredoka-Variable.ttf
+    - family: DonationFredokaOne
+      fonts:
+        - asset: assets/donasi/fonts/FredokaOne-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

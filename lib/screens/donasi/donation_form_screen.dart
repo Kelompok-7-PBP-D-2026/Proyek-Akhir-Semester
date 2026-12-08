@@ -1,3 +1,10 @@
+// FORM BUAT DAN EDIT DONASI
+// initial null berarti buat, initial terisi berarti edit. TextEditingController
+// menyimpan teks; _start/_end menyimpan UTC; _form memanggil semua validator.
+// Alur Simpan: validasi -> DonationFormInput -> onSubmit dari halaman pemanggil
+// -> service POST/PATCH -> pop(true) jika berhasil; gagal tetap di form.
+// Form tidak membuat login sendiri dan tidak menentukan donor dari input.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -29,6 +36,8 @@ class DonationFormScreen extends StatefulWidget {
 }
 
 class _DonationFormScreenState extends State<DonationFormScreen> {
+  // GlobalKey memberi akses ke validate() milik Form. Nilai isian, status saving,
+  // foto, dan error server disimpan dalam State karena dapat berubah saat interaksi.
   final _form = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _portions;
@@ -44,8 +53,11 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   Uint8List? _photo;
   String? _photoName;
 
+  // Periksa ukuran dan signature file; backend memvalidasi ulang unggahan.
   Future<void> _choosePhoto() async {
     try {
+      // Pemilih foto dapat diganti saat tes. null berarti pengguna membatalkan;
+      // mounted memastikan hasil async tidak diterapkan pada layar yang sudah tutup.
       final file =
           await (widget.pickPhoto?.call() ??
               ImagePicker().pickImage(source: ImageSource.gallery));
@@ -55,6 +67,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
         throw const FormatException('Pilih foto maksimal 5 MB.');
       }
       final bytes = await file.readAsBytes();
+      // Signature adalah byte awal isi file, bukan ekstensi namanya. Ini pemeriksaan
+      // awal di klien; Django/Pillow tetap memvalidasi gambar di server.
       const png = [137, 80, 78, 71, 13, 10, 26, 10];
       final isPng =
           bytes.length >= 8 &&
@@ -82,6 +96,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
     }
   }
 
+  // Gunakan daftar Venue nyata dari modul teman; nama venue yang sudah dibaca
+  // juga dipakai validasi agar pengguna tidak mengirim lokasi sembarang.
   Future<List<String>> _loadVenues() async {
     final venues = await (widget.venueService ?? VenueService()).fetchVenues();
     _venueNames =
@@ -95,8 +111,11 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   }
 
   @override
+  // Isi controller dan waktu dari initial saat edit; buat mulai kosong. Future
+  // Venue disimpan sekali agar build tidak mengulang request yang sama.
   void initState() {
     super.initState();
+    // initial terisi untuk edit; jika null form dimulai dalam keadaan kosong.
     final item = widget.initial;
     _name = TextEditingController(text: item?.name ?? '');
     _portions = TextEditingController(
@@ -110,6 +129,7 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   }
 
   @override
+  // TextEditingController yang dibuat form harus dilepas ketika halaman ditutup.
   void dispose() {
     _name.dispose();
     _portions.dispose();
@@ -134,6 +154,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
       initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
     );
     if (time == null || !mounted) return;
+    // Jam pilihan pengguna dibaca sebagai WIB. DateTime.utc dengan jam dikurangi 7
+    // mengubahnya menjadi instant UTC, termasuk jika melewati tanggal sebelumnya.
     final utc = DateTime.utc(
       date.year,
       date.month,
@@ -150,7 +172,10 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
     });
   }
 
+  // Validasi lokal dulu, lalu kirim input lewat callback create atau update.
   Future<void> _save() async {
+    // Buang pesan validasi server sebelumnya lalu cek semua field. Jika tidak
+    // valid, hentikan sebelum memanggil HTTP; isian pengguna tetap dipertahankan.
     _serverErrors.clear();
     if (!_form.currentState!.validate()) return;
     if (_location == null || !_venueNames.contains(_location)) {
@@ -164,6 +189,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
       _serverMessage = null;
     });
     try {
+      // Callback ini disediakan pembuka halaman: buat memakai service.create dan
+      // edit memakai service.update. Form yang sama tidak perlu menduplikasi HTTP.
       await widget.onSubmit(
         DonationFormInput(
           name: _name.text.trim(),
@@ -176,12 +203,17 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
           photoName: _photoName,
         ),
       );
+      // Tutup halaman hanya setelah request berhasil. Nilai true mengabari layar
+      // sebelumnya untuk memuat ulang daftar/detail.
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {
         String message = 'Donasi belum dapat disimpan. Coba lagi.';
+        // Error validasi DRF dipetakan kembali ke field atau pesan umum.
         if (error is DonationWriteException) {
           if (error.statusCode == 400) {
+            // Error DRF biasanya map nama_field -> list pesan. Ambil pesan pertama setiap
+            // field agar validator dapat menampilkannya di bawah input terkait.
             for (final entry in error.errors.entries) {
               final values = entry.value is List
                   ? entry.value as List
@@ -203,6 +235,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
       }
+      // finally selalu dijalankan setelah sukses/gagal untuk mengaktifkan kembali
+      // tombol Simpan. Pemeriksaan mounted tetap diperlukan setelah await.
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -210,6 +244,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Mode menentukan judul dan aturan stok. Edit stok 0 berarti menandai habis,
+    // bukan menghapus data donasi atau klaimnya.
     final edit = widget.initial != null;
     return Theme(
       data: Theme.of(context).copyWith(
@@ -239,6 +275,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
+                // Konten bisa digulir ketika layar sempit atau keyboard terbuka. Scaffold
+                // menyesuaikan ruang keyboard; lebar form dibatasi agar nyaman di tablet.
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
@@ -275,6 +313,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // Area unggah foto memanggil picker; selama menyimpan aksi memilih foto
+                          // dinonaktifkan agar input tidak berubah di tengah request.
                           InkWell(
                             onTap: _saving ? null : _choosePhoto,
                             borderRadius: BorderRadius.circular(16),
@@ -318,6 +358,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                               _serverErrors['foto']!,
                               style: const TextStyle(color: Color(0xffb00020)),
                             ),
+                          // Pratinjau berasal dari byte pilihan lokal. Hapus foto pilihan hanya
+                          // membatalkan unggahan baru; tidak menghapus foto lama di server.
                           if (_photo != null) ...[
                             const SizedBox(height: 8),
                             Image.memory(
@@ -334,11 +376,15 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                             ),
                           ],
                           const SizedBox(height: 12),
+                          // Kelompok nama: cek wajib dan panjang maksimal, lalu tampilkan error
+                          // field nama dari server jika validasi lokal sudah lolos.
+                          const _FormLabel('Nama makanan'),
+                          const SizedBox(height: 6),
                           TextFormField(
                             controller: _name,
                             maxLength: 140,
                             decoration: const InputDecoration(
-                              labelText: 'Nama makanan',
+                              hintText: 'Nama makanan',
                             ),
                             validator: (value) =>
                                 value == null || value.trim().isEmpty
@@ -346,23 +392,46 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                                 : _serverErrors['nama'],
                           ),
                           const SizedBox(height: 12),
+                          // Kelompok stok: nilai harus bulat dan dalam batas database. Membuat donasi
+                          // memerlukan stok positif; mengedit boleh 0 untuk status habis.
+                          const _FormLabel('Jumlah porsi'),
+                          const SizedBox(height: 6),
                           TextFormField(
                             controller: _portions,
                             keyboardType: TextInputType.number,
                             inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
+                              // Izinkan tanda minus agar validator bisa menjelaskan
+                              // kesalahannya, bukan diam-diam mengubah -1 menjadi 1.
+                              TextInputFormatter.withFunction((
+                                oldValue,
+                                newValue,
+                              ) {
+                                return RegExp(r'^-?\d*$')
+                                        .hasMatch(newValue.text)
+                                    ? newValue
+                                    : oldValue;
+                              }),
                             ],
                             decoration: const InputDecoration(
-                              labelText: 'Jumlah porsi',
+                              hintText: 'Masukkan jumlah porsi',
                             ),
                             validator: (value) {
-                              final amount = int.tryParse(value ?? '');
-                              if (amount == null ||
-                                  amount < (edit ? 0 : 1) ||
-                                  amount > 2147483647) {
+                              // Bedakan kosong, bukan angka, kurang dari minimum,
+                              // dan melebihi maksimum agar pesan sesuai masalahnya.
+                              if (value == null || value.isEmpty) {
+                                return 'Jumlah porsi wajib diisi.';
+                              }
+                              final amount = int.tryParse(value);
+                              if (amount == null) {
+                                return 'Masukkan jumlah porsi berupa angka bulat.';
+                              }
+                              if (amount < (edit ? 0 : 1)) {
                                 return edit
-                                    ? 'Masukkan porsi 0–2.147.483.647.'
-                                    : 'Masukkan porsi 1–2.147.483.647.';
+                                    ? 'Jumlah porsi minimal 0.'
+                                    : 'Jumlah porsi minimal 1.';
+                              }
+                              if (amount > 2147483647) {
+                                return 'Jumlah porsi melebihi maksimal 2.147.483.647.';
                               }
                               return _serverErrors['jumlah_porsi'];
                             },
@@ -372,6 +441,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
+                                // Waktu menggunakan FormField agar ikut validate(). didChange mengabari field
+                                // setelah picker selesai; waktu berakhir harus sesudah mulai dan masih di depan.
                                 child: FormField<DateTime>(
                                   validator: (_) => _start == null
                                       ? 'Pilih waktu mulai.'
@@ -419,6 +490,10 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                             ],
                           ),
                           const SizedBox(height: 12),
+                          const _FormLabel('Lokasi ambil (venue)'),
+                          const SizedBox(height: 6),
+                          // Kelompok lokasi menunggu Venue. Kegagalan menyediakan retry; data sukses
+                          // menjadi opsi dropdown dan dasar pemeriksaan lokasi yang boleh disimpan.
                           FutureBuilder<List<String>>(
                             future: _venues,
                             builder: (context, snapshot) {
@@ -439,7 +514,7 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                                     : _serverErrors['lokasi'],
                                 isExpanded: true,
                                 decoration: const InputDecoration(
-                                  labelText: 'Lokasi ambil (venue)',
+                                  hintText: 'Pilih venue',
                                 ),
                                 items: [
                                   for (final name in names)
@@ -464,12 +539,16 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                             },
                           ),
                           const SizedBox(height: 12),
+                          // Catatan opsional dibatasi 200 karakter sesuai backend; error server tetap
+                          // bisa ditampilkan jika input ditolak saat transaksi.
+                          const _FormLabel('Deskripsi'),
+                          const SizedBox(height: 6),
                           TextFormField(
                             controller: _note,
                             maxLength: 200,
                             maxLines: 3,
                             decoration: const InputDecoration(
-                              labelText: 'Catatan (opsional)',
+                              hintText: 'Catatan untuk penerima (opsional)',
                             ),
                             validator: (_) => _serverErrors['catatan'],
                           ),
@@ -477,6 +556,8 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
+                    // Pesan umum ditampilkan di form agar tidak hilang setelah SnackBar selesai.
+                    // Tombol Batal/Simpan dinonaktifkan saat saving untuk mencegah pengiriman ganda.
                     if (_serverMessage != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -537,6 +618,7 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   }
 }
 
+// Komponen label/pemilih waktu; hanya menampilkan WIB dan memanggil callback picker.
 class _TimeField extends StatelessWidget {
   const _TimeField({
     required this.label,
@@ -555,16 +637,37 @@ class _TimeField extends StatelessWidget {
     final text = wib == null
         ? 'Pilih waktu'
         : '${two(wib.day)}/${two(wib.month)} ${two(wib.hour)}:${two(wib.minute)}';
-    return InkWell(
-      onTap: onTap,
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          errorText: error,
-          suffixIcon: const Icon(Icons.calendar_today_outlined),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _FormLabel(label),
+        const SizedBox(height: 6),
+        InkWell(
+          onTap: onTap,
+          child: InputDecorator(
+            decoration: InputDecoration(
+              errorText: error,
+              suffixIcon: const Icon(Icons.calendar_today_outlined),
+            ),
+            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
         ),
-        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
+      ],
     );
   }
+}
+
+// Label konsisten untuk seluruh isian agar gaya teks tidak ditulis berbeda-beda.
+class _FormLabel extends StatelessWidget {
+  const _FormLabel(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: const TextStyle(
+      color: Color(0xff19532b),
+      fontWeight: FontWeight.bold,
+      fontSize: 13,
+    ),
+  );
 }
