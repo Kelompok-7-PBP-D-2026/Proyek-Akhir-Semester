@@ -26,7 +26,13 @@ void main() {
       }),
       baseUrl: Uri.parse('https://example.com'),
     );
-    await tester.pumpWidget(MaterialApp(home: ProfilScreen(session: session)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
+        home: ProfilScreen(session: session),
+      ),
+    );
+    await tester.ensureVisible(find.text('Daftar Akun'));
     await tester.tap(find.text('Daftar Akun'));
     await tester.pumpAndSettle();
     for (final entry in {
@@ -62,13 +68,16 @@ void main() {
       baseUrl: Uri.parse('https://example.com'),
     );
     session.user = {'username': 'andi', 'role': 'penerima', 'profile': null};
-    await tester.pumpWidget(MaterialApp(home: ProfilScreen(session: session)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
+        home: ProfilScreen(session: session),
+      ),
+    );
     await tester.tap(find.text('Daftar Donor'));
     await tester.pumpAndSettle();
     expect(find.text('Kantin A'), findsOneWidget);
-    await tester.tap(find.text('Semua jenis'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kantin Kampus').last);
+    await tester.tap(find.text('Kantin Kampus (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Kantin A'), findsOneWidget);
     expect(find.text('Katering B'), findsNothing);
@@ -124,11 +133,17 @@ void main() {
         'kontak': 'abc',
       },
     };
-    await tester.pumpWidget(MaterialApp(home: ProfilScreen(session: session)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
+        home: ProfilScreen(session: session),
+      ),
+    );
     await tester.tap(find.text('Edit Profil'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('edit_nama_lengkap')), 'Budi');
-    await tester.tap(find.text('Simpan'));
+    await tester.ensureVisible(find.text('Simpan perubahan'));
+    await tester.tap(find.text('Simpan perubahan'));
     await tester.pumpAndSettle();
     expect(patch!['nama_lengkap'], 'Budi');
     expect(patch!.containsKey('nim'), false);

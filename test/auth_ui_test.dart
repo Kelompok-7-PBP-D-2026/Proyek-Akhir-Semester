@@ -56,8 +56,8 @@ void main() {
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
     expect(find.text('alice'), findsOneWidget);
-    expect(find.text('Keluar'), findsOneWidget);
-    await tester.tap(find.text('Keluar'));
+    expect(find.byTooltip('Keluar'), findsOneWidget);
+    await tester.tap(find.byTooltip('Keluar'));
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(find.byKey(const Key('password')));
     expect(field.controller!.text, isEmpty);

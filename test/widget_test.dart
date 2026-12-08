@@ -5,6 +5,8 @@ import 'package:http/testing.dart';
 import 'package:mbg_mobile/auth/auth_session.dart';
 import 'package:mbg_mobile/main.dart';
 import 'package:mbg_mobile/screens/klaim/klaim_form_screen.dart';
+import 'package:mbg_mobile/screens/profil/profil_screen.dart';
+import 'package:mbg_mobile/screens/profil/register_screen.dart';
 
 void main() {
   for (final role in ['donor', 'penerima']) {
@@ -324,8 +326,8 @@ void main() {
     expect(find.text('Beranda'), findsNothing);
     await tester.tap(find.text('Daftar'));
     await tester.pumpAndSettle();
-    expect(find.text('Daftar Akun'), findsOneWidget);
-    await tester.pageBack();
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.chevron_left));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
@@ -337,7 +339,7 @@ void main() {
     expect(find.text('Beranda'), findsOneWidget);
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Keluar'));
+    await tester.tap(find.byTooltip('Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Daftar'), findsOneWidget);
     expect(find.text('Beranda'), findsNothing);
@@ -431,7 +433,7 @@ void main() {
       }
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
-      expect(find.text('Profil Pengguna'), findsOneWidget);
+      expect(find.byType(ProfilScreen), findsOneWidget);
       await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
       expect(find.text('Halo, Rindu!'), findsOneWidget);
