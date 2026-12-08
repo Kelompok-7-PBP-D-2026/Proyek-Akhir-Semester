@@ -66,10 +66,14 @@ flutter:
   uses-material-design: true
   assets:
     - assets/donasi/
+    - assets/home/
+    - assets/landing/
   fonts:
     - family: DonationPoppins
       fonts:
         - asset: assets/donasi/fonts/Poppins-Regular.ttf
+        - asset: assets/donasi/fonts/Poppins-Medium.ttf
+          weight: 500
         - asset: assets/donasi/fonts/Poppins-Bold.ttf
           weight: 700
         - asset: assets/donasi/fonts/Poppins-Black.ttf
@@ -77,6 +81,9 @@ flutter:
     - family: DonationFredoka
       fonts:
         - asset: assets/donasi/fonts/Fredoka-Variable.ttf
+    - family: DonationFredokaOne
+      fonts:
+        - asset: assets/donasi/fonts/FredokaOne-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:mbg_mobile/auth/auth_session.dart';
 import 'package:mbg_mobile/screens/donasi/donasi_screen.dart';
 import 'package:mbg_mobile/screens/donasi/donation_service.dart';
+import 'package:mbg_mobile/screens/donasi/donation_detail_screen.dart';
+import 'package:mbg_mobile/screens/klaim/klaim_form_screen.dart';
 import 'package:mbg_mobile/screens/venue/venue_service.dart';
 
 void main() {
@@ -20,6 +22,7 @@ void main() {
     'status': 'tersedia',
     'status_tampilan': 'Tersedia',
     'can_edit': true,
+    'jumlah_klaim_aktif': 3,
   };
   VenueService venues() =>
       VenueService(client: MockClient((_) async => http.Response('[]', 200)));
@@ -62,6 +65,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Buat donasi'), findsOneWidget);
+      expect(find.text('Klaim'), findsNothing);
+      final chip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Donasi saya'),
+      );
+      expect(chip.shape, isA<StadiumBorder>());
+      expect(chip.showCheckmark, isFalse);
       await tester.tap(find.text('Donasi saya'));
       await tester.pumpAndSettle();
       expect(mineRequested, true);
@@ -73,7 +82,17 @@ void main() {
       await tester.tap(find.text('Hapus'));
       await tester.pumpAndSettle();
       expect(deleted, false);
-      await tester.tap(find.text('Hapus').last);
+      expect(
+        find.text(
+          '"Nasi uji" akan hilang dari daftar dan tidak bisa dikembalikan.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Ada 3 klaim aktif yang ikut dibatalkan.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Ya, hapus'));
       await tester.pumpAndSettle();
       expect(deleted, true);
       expect(find.text('Belum ada donasi di sini'), findsOneWidget);
@@ -150,4 +169,122 @@ void main() {
       expect(find.text('Hapus'), findsNothing);
     },
   );
+
+  testWidgets('recipient opens claim form directly from the card', (
+    tester,
+  ) async {
+    final session = AuthSession(
+      client: MockClient((_) async => http.Response('{}', 200)),
+    )..user = {'role': 'penerima'};
+    final available = {
+      ...item,
+      'waktu_akhir_pengambilan': '2099-01-01T04:00:00Z',
+    };
+    final service = DonationService(
+      client: MockClient(
+        (request) async => http.Response(
+          jsonEncode(
+            request.url.path.endsWith('/7/') ? available : [available],
+          ),
+          200,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonasiScreen(
+          session: session,
+          service: service,
+          venueService: venues(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Klaim'), findsOneWidget);
+    expect(find.text('Lihat detail'), findsNothing);
+    await tester.ensureVisible(find.text('Klaim'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Klaim'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<KlaimFormScreen>(find.byType(KlaimFormScreen)).donationId,
+      7,
+    );
+    expect(find.byType(DonationDetailScreen), findsNothing);
+  });
+
+  testWidgets('recipient cannot claim an unavailable donation', (tester) async {
+    final session = AuthSession(
+      client: MockClient((_) async => http.Response('{}', 200)),
+    )..user = {'role': 'penerima'};
+    final unavailable = {
+      ...item,
+      'jumlah_porsi': 0,
+      'waktu_akhir_pengambilan': '2099-01-01T04:00:00Z',
+    };
+    final service = DonationService(
+      client: MockClient(
+        (request) async => http.Response(
+          jsonEncode(
+            request.url.path.endsWith('/7/') ? unavailable : [unavailable],
+          ),
+          200,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonasiScreen(
+          session: session,
+          service: service,
+          venueService: venues(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Klaim'),
+    );
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('donor can scroll the last card above the create button', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final session = AuthSession(
+      client: MockClient((_) async => http.Response('{}', 200)),
+    )..user = {'role': 'donor'};
+    final service = DonationService(
+      client: MockClient(
+        (request) async => http.Response(
+          jsonEncode(request.url.path.endsWith('/7/') ? item : [item]),
+          200,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonasiScreen(
+          session: session,
+          service: service,
+          venueService: venues(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    final detailButton = find.text('Lihat detail');
+    expect(
+      tester.getCenter(detailButton).dy,
+      lessThan(tester.getTopLeft(find.byType(FloatingActionButton)).dy),
+    );
+    await tester.tap(detailButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(DonationDetailScreen), findsOneWidget);
+  });
 }

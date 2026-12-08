@@ -7,6 +7,45 @@ import 'package:mbg_mobile/screens/donasi/donation_service.dart';
 import 'package:mbg_mobile/screens/venue/venue_service.dart';
 
 void main() {
+  testWidgets('failed requests show a friendly message and can be retried', (
+    tester,
+  ) async {
+    var attempts = 0;
+    final service = DonationService(
+      client: MockClient((_) async {
+        attempts++;
+        if (attempts == 1) {
+          throw http.ClientException(
+            'detail teknis rahasia',
+            Uri.parse('https://example.com'),
+          );
+        }
+        return http.Response('[]', 200);
+      }),
+    );
+    final venues = VenueService(
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonasiScreen(service: service, venueService: venues),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Periksa koneksi internet dan coba lagi sebentar.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('detail teknis rahasia'), findsNothing);
+    await tester.ensureVisible(find.text('Coba lagi').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Coba lagi').last);
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.text('Belum ada donasi di sini'), findsOneWidget);
+  });
+
   for (final size in [const Size(320, 700), const Size(800, 1000)]) {
     testWidgets('donation card displays API data at width ${size.width}', (
       tester,
@@ -130,5 +169,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(requests.last.queryParameters, isEmpty);
     expect(find.text('nasi'), findsNothing);
+  });
+
+  for (final size in [const Size(390, 844), const Size(900, 1000)]) {
+    testWidgets('cards adapt to ${size.width} width without overflow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final service = DonationService(
+        client: MockClient(
+          (_) async => http.Response(
+            '[{"id":7,"nama":"Nasi pertama","jumlah_porsi":12,"lokasi":"Fasilkom UI","waktu_tersedia":"2027-01-01T08:00:00Z","waktu_akhir_pengambilan":"2099-01-01T11:00:00Z","status":"tersedia","status_tampilan":"Tersedia"},{"id":8,"nama":"Nasi kedua","jumlah_porsi":5,"lokasi":"Fasilkom UI","waktu_tersedia":"2027-01-01T08:00:00Z","waktu_akhir_pengambilan":"2099-01-01T11:00:00Z","status":"tersedia","status_tampilan":"Tersedia"}]',
+            200,
+          ),
+        ),
+      );
+      final venues = VenueService(
+        client: MockClient((_) async => http.Response('[]', 200)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DonasiScreen(service: service, venueService: venues),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final first = tester.getTopLeft(find.text('Nasi pertama'));
+      final second = tester.getTopLeft(find.text('Nasi kedua'));
+      if (size.width >= 700) {
+        expect(second.dx, greaterThan(first.dx));
+        expect(second.dy, closeTo(first.dy, 1));
+      } else {
+        expect(second.dy, greaterThan(first.dy));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('reduced motion disables donation status transition', (
+    tester,
+  ) async {
+    final service = DonationService(
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    final venues = VenueService(
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: DonasiScreen(service: service, venueService: venues),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final transitions = tester.widgetList<AnimatedSwitcher>(
+      find.byType(AnimatedSwitcher),
+    );
+    expect(
+      transitions.any((transition) => transition.duration == Duration.zero),
+      isTrue,
+    );
   });
 }
