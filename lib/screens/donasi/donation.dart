@@ -12,6 +12,10 @@ class Donation {
     this.note = '',
     this.photoUrl,
     this.canEdit = false,
+    this.totalPortions,
+    this.claimedPortions,
+    this.donorName,
+    this.donorType,
   });
 
   final int id;
@@ -25,6 +29,10 @@ class Donation {
   final String note;
   final String? photoUrl;
   final bool canEdit;
+  final int? totalPortions;
+  final int? claimedPortions;
+  final String? donorName;
+  final String? donorType;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -37,6 +45,10 @@ class Donation {
     'status_tampilan': statusLabel,
     'catatan': note,
     'foto_url': photoUrl,
+    'total_porsi': totalPortions,
+    'porsi_diklaim': claimedPortions,
+    'nama_donor': donorName,
+    'jenis_donor': donorType,
   };
 
   factory Donation.fromJson(Map<String, dynamic> json) {
@@ -60,6 +72,10 @@ class Donation {
       note: json['catatan']?.toString() ?? '',
       photoUrl: json['foto_url']?.toString(),
       canEdit: json['can_edit'] == true,
+      totalPortions: (json['total_porsi'] as num?)?.toInt(),
+      claimedPortions: (json['porsi_diklaim'] as num?)?.toInt(),
+      donorName: json['nama_donor'] as String?,
+      donorType: json['jenis_donor'] as String?,
     );
   }
 }

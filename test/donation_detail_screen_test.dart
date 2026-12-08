@@ -29,8 +29,37 @@ void main() {
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
     expect(find.text('Nasi ayam'), findsOneWidget);
-    expect(find.text('12 porsi tersisa'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('porsi tersisa'), findsOneWidget);
     expect(find.text('Bawa wadah'), findsOneWidget);
     expect(find.text('05/12/2026, 11:00 WIB'), findsOneWidget);
+  });
+
+  testWidgets('detail displays donor and portion data from API', (
+    tester,
+  ) async {
+    final service = DonationService(
+      client: MockClient(
+        (_) async => http.Response(
+          '{"id":7,"nama":"Nasi ayam","jumlah_porsi":15,"total_porsi":20,"porsi_diklaim":5,"nama_donor":"Donor Uji","jenis_donor":"Panitia Acara","lokasi":"Fasilkom UI","waktu_tersedia":"2027-01-01T02:00:00Z","waktu_akhir_pengambilan":"2027-01-01T04:00:00Z","status":"tersedia","status_tampilan":"Tersedia"}',
+          200,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: DonationDetailScreen(id: 7, service: service)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('20'), findsOneWidget);
+    expect(find.text('15'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Donor Uji'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Donor Uji'), findsOneWidget);
+    expect(find.text('Panitia Acara'), findsOneWidget);
   });
 }

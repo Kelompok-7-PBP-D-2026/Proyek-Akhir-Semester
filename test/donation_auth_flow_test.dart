@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:mbg_mobile/auth/auth_session.dart';
 import 'package:mbg_mobile/screens/donasi/donasi_screen.dart';
 import 'package:mbg_mobile/screens/donasi/donation_service.dart';
+import 'package:mbg_mobile/screens/klaim/klaim_form_screen.dart';
 import 'package:mbg_mobile/screens/venue/venue_service.dart';
 
 void main() {
@@ -62,6 +63,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Buat donasi'), findsOneWidget);
+      expect(find.text('Klaim'), findsNothing);
       await tester.tap(find.text('Donasi saya'));
       await tester.pumpAndSettle();
       expect(mineRequested, true);
@@ -73,7 +75,7 @@ void main() {
       await tester.tap(find.text('Hapus'));
       await tester.pumpAndSettle();
       expect(deleted, false);
-      await tester.tap(find.text('Hapus').last);
+      await tester.tap(find.text('Ya, hapus'));
       await tester.pumpAndSettle();
       expect(deleted, true);
       expect(find.text('Belum ada donasi di sini'), findsOneWidget);
@@ -150,4 +152,76 @@ void main() {
       expect(find.text('Hapus'), findsNothing);
     },
   );
+
+  testWidgets('recipient can open the claim form for the selected donation', (
+    tester,
+  ) async {
+    final session = AuthSession(
+      client: MockClient((_) async => http.Response('{}', 200)),
+    )..user = {'role': 'penerima'};
+    final service = DonationService(
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode([
+            {...item, 'waktu_akhir_pengambilan': '2099-01-01T04:00:00Z'},
+          ]),
+          200,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonasiScreen(
+          session: session,
+          service: service,
+          venueService: venues(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Klaim'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Klaim'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<KlaimFormScreen>(find.byType(KlaimFormScreen)).donationId,
+      7,
+    );
+  });
+
+  testWidgets('claim button is disabled when no portions remain', (
+    tester,
+  ) async {
+    final session = AuthSession(
+      client: MockClient((_) async => http.Response('{}', 200)),
+    )..user = {'role': 'penerima'};
+    final service = DonationService(
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode([
+            {
+              ...item,
+              'jumlah_porsi': 0,
+              'waktu_akhir_pengambilan': '2099-01-01T04:00:00Z',
+            },
+          ]),
+          200,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DonasiScreen(
+          session: session,
+          service: service,
+          venueService: venues(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Klaim'),
+    );
+    expect(button.onPressed, isNull);
+  });
 }
