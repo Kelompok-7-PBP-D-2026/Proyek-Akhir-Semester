@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../auth/auth_session.dart';
+import 'form_errors.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key, required this.session});
@@ -29,6 +30,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String fakultas = 'fasilkom';
   bool busy = false;
   String? error;
+  Map<String, String> fieldErrors = {};
   @override
   void dispose() {
     for (final c in controllers.values) {
@@ -41,6 +43,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() {
       busy = true;
       error = null;
+      fieldErrors.clear();
     });
     try {
       await widget.session.csrf();
@@ -72,7 +75,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
-        setState(() => error = e is AuthException ? e.body : e.toString());
+        final result = ProfileFormErrors.fromException(e, {
+          ...controllers.keys,
+          'jenis',
+          'fakultas',
+        });
+        setState(() {
+          error = result.general;
+          fieldErrors = result.fields;
+        });
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -105,10 +116,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         TextField(
           key: Key('register_$key'),
           controller: controllers[key],
+          onChanged: (_) => setState(() => fieldErrors.remove(key)),
           obscureText: secret,
           maxLines: lines,
           style: const TextStyle(fontSize: 12, color: Color(0xff183c29)),
           decoration: InputDecoration(
+            errorText: fieldErrors[key],
             prefixIcon: icon == null
                 ? null
                 : Icon(icon, size: 17, color: const Color(0xff50685a)),
@@ -172,6 +185,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ),
         ),
+        if (fieldErrors[label == 'Jenis donor' ? 'jenis' : 'fakultas'] != null)
+          Text(
+            fieldErrors[label == 'Jenis donor' ? 'jenis' : 'fakultas']!,
+            style: const TextStyle(color: Colors.red),
+          ),
       ],
     ),
   );
@@ -181,7 +199,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Expanded(
       child: InkWell(
         splashFactory: InkRipple.splashFactory,
-        onTap: () => setState(() => role = value),
+        onTap: () => setState(() {
+          role = value;
+          fieldErrors.clear();
+          error = null;
+        }),
         borderRadius: BorderRadius.circular(17),
         child: Container(
           padding: const EdgeInsets.all(12),
@@ -342,47 +364,63 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 12),
                   if (role == 'donor') ...[
                     input('nama_unit', 'Nama organisasi'),
-                    dropdown('Jenis donor', jenis, const [
-                      DropdownMenuItem(
-                        value: 'panitia_acara',
-                        child: Text('Panitia Acara'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'himpunan',
-                        child: Text('Himpunan / UKM'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'kantin',
-                        child: Text('Kantin Kampus'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'katering',
-                        child: Text('Mitra Katering'),
-                      ),
-                    ], (v) => setState(() => jenis = v!)),
+                    dropdown(
+                      'Jenis donor',
+                      jenis,
+                      const [
+                        DropdownMenuItem(
+                          value: 'panitia_acara',
+                          child: Text('Panitia Acara'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'himpunan',
+                          child: Text('Himpunan / UKM'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'kantin',
+                          child: Text('Kantin Kampus'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'katering',
+                          child: Text('Mitra Katering'),
+                        ),
+                      ],
+                      (v) => setState(() {
+                        jenis = v!;
+                        fieldErrors.remove('jenis');
+                      }),
+                    ),
                   ] else ...[
                     input('nama_lengkap', 'Nama lengkap'),
                     input('nim', 'NIM'),
-                    dropdown('Fakultas', fakultas, [
-                      for (final f in [
-                        'fasilkom',
-                        'ft',
-                        'fmipa',
-                        'feb',
-                        'fh',
-                        'fk',
-                        'fik',
-                        'fisip',
-                        'fpsi',
-                        'fib',
-                        'ff',
-                        'vokasi',
-                      ])
-                        DropdownMenuItem(
-                          value: f,
-                          child: Text(f.toUpperCase()),
-                        ),
-                    ], (v) => setState(() => fakultas = v!)),
+                    dropdown(
+                      'Fakultas',
+                      fakultas,
+                      [
+                        for (final f in [
+                          'fasilkom',
+                          'ft',
+                          'fmipa',
+                          'feb',
+                          'fh',
+                          'fk',
+                          'fik',
+                          'fisip',
+                          'fpsi',
+                          'fib',
+                          'ff',
+                          'vokasi',
+                        ])
+                          DropdownMenuItem(
+                            value: f,
+                            child: Text(f.toUpperCase()),
+                          ),
+                      ],
+                      (v) => setState(() {
+                        fakultas = v!;
+                        fieldErrors.remove('fakultas');
+                      }),
+                    ),
                   ],
                   input('email', 'Email', icon: Icons.mail_outline),
                   input('kontak', 'Nomor HP', icon: Icons.phone_outlined),

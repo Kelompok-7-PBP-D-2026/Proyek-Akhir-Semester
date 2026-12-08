@@ -37,7 +37,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     super.dispose();
   }
 
-  Future<void> run(Future<void> Function() action) async {
+  Future<void> run(Future<void> Function() action, {bool login = false}) async {
     setState(() {
       busy = true;
       error = null;
@@ -45,7 +45,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
     try {
       await action();
     } catch (e) {
-      error = e.toString();
+      error = login && e is AuthException && e.status == 401
+          ? 'Username atau password salah.'
+          : 'Terjadi kesalahan. Periksa koneksi dan coba lagi.';
     }
     if (mounted) setState(() => busy = false);
   }
@@ -75,6 +77,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
       TextField(
         key: Key(secret ? 'password' : 'username'),
         controller: controller,
+        onChanged: (_) {
+          if (error != null) setState(() => error = null);
+        },
         obscureText: secret && obscure,
         decoration: InputDecoration(
           filled: true,
@@ -208,7 +213,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       : () => run(() async {
                           await session.login(username.text, password.text);
                           if (mounted) password.clear();
-                        }),
+                        }, login: true),
                   child: Text(
                     'Masuk',
                     style: style(color: Colors.white, weight: FontWeight.w700),

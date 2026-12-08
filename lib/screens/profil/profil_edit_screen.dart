@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../auth/auth_session.dart';
+import 'form_errors.dart';
 
 class ProfilEditScreen extends StatefulWidget {
   const ProfilEditScreen({super.key, required this.session});
@@ -15,6 +16,7 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
   final controllers = <String, TextEditingController>{};
   bool busy = false;
   String? error;
+  Map<String, String> fieldErrors = {};
   late final bool donor = widget.session.user!['role'] == 'donor';
   late final List<String> fields = donor
       ? [
@@ -50,6 +52,7 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
     setState(() {
       busy = true;
       error = null;
+      fieldErrors.clear();
     });
     try {
       await widget.session.csrf();
@@ -64,8 +67,10 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
+        final result = ProfileFormErrors.fromException(e, fields.toSet());
         setState(() {
-          error = e is AuthException ? e.body : e.toString();
+          error = result.general;
+          fieldErrors = result.fields;
         });
       }
     } finally {
@@ -165,6 +170,7 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
                   TextField(
                     key: Key('edit_$field'),
                     controller: controllers[field],
+                    onChanged: (_) => setState(() => fieldErrors.remove(field)),
                     maxLines: field == 'deskripsi' || field == 'alamat' ? 3 : 1,
                     keyboardType: field == 'latitude' || field == 'longitude'
                         ? const TextInputType.numberWithOptions(
@@ -178,6 +184,7 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
                       fontSize: 13,
                     ),
                     decoration: InputDecoration(
+                      errorText: fieldErrors[field],
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 13,
