@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mbg_mobile/auth/auth_session.dart';
 import 'package:mbg_mobile/main.dart';
+import 'package:mbg_mobile/screens/klaim/klaim_form_screen.dart';
 
 void main() {
   for (final role in ['donor', 'penerima']) {
@@ -112,6 +113,102 @@ void main() {
     expect(find.text('7'), findsOneWidget);
     expect(pages, [1, 2]);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('donor active donation shows real claimed progress', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final session = AuthSession(
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/donasi/api/donasi/')) {
+          return http.Response(
+            '[{"id":7,"nama":"Nasi uji","jumlah_porsi":3,"total_porsi":10,"porsi_diklaim":7,"lokasi":"UI","waktu_tersedia":"2027-01-01T00:00:00Z","waktu_akhir_pengambilan":"2099-01-01T00:00:00Z","status_tampilan":"Tersedia"},{"id":8,"nama":"Roti uji","jumlah_porsi":2,"lokasi":"UI","waktu_tersedia":"2027-01-01T00:00:00Z","waktu_akhir_pengambilan":"2099-01-01T00:00:00Z","status_tampilan":"Tersedia"}]',
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/incoming/stats/')) {
+          return http.Response(
+            '{"waiting":0,"picked_up":0,"not_picked":0}',
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/incoming/')) {
+          return http.Response('{"count":0,"next":null,"results":[]}', 200);
+        }
+        return http.Response('[]', 200);
+      }),
+    )..user = {'username': 'Rindu', 'role': 'donor'};
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: MainNavigation(session: session),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.textContaining('3 dari 10 porsi tersisa'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    final progress = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(progress.value, closeTo(0.7, 0.001));
+    expect(find.textContaining('2 porsi tersisa'), findsOneWidget);
+    expect(find.text('Bar oranye = porsi yang sudah diklaim.'), findsOneWidget);
+  });
+
+  testWidgets('recipient home food card opens the claim form directly', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final session = AuthSession(
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/donasi/api/donasi/')) {
+          return http.Response(
+            '[{"id":7,"nama":"Nasi uji","jumlah_porsi":3,"lokasi":"UI","waktu_tersedia":"2027-01-01T00:00:00Z","waktu_akhir_pengambilan":"2099-01-01T00:00:00Z","status_tampilan":"Tersedia"}]',
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/klaim/api/claim/')) {
+          return http.Response('{"count":0,"next":null,"results":[]}', 200);
+        }
+        return http.Response('{}', 200);
+      }),
+    )..user = {'username': 'Rindu', 'role': 'penerima'};
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: MainNavigation(session: session),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Nasi uji'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nasi uji'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<KlaimFormScreen>(find.byType(KlaimFormScreen)).donationId,
+      7,
+    );
   });
 
   testWidgets('home marquee moves and responds to a horizontal drag', (
