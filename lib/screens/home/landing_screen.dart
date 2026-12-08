@@ -1,3 +1,8 @@
+// LANDING DAN PENGHUBUNG LOGIN/DAFTAR
+// File bersama untuk pengunjung yang belum login. Desain landing berada di sini;
+// form autentikasi tetap memakai RegisterScreen/ProfilScreen milik modul teman.
+// _AuthFlow mendengarkan sesi dan kembali ke halaman akar setelah login berhasil.
+
 import 'package:flutter/material.dart';
 
 import '../../auth/auth_session.dart';
@@ -8,6 +13,7 @@ class LandingScreen extends StatelessWidget {
   const LandingScreen({super.key, required this.session});
   final AuthSession session;
 
+  // Landing hanya membuka alur autentikasi yang dikelola modul Profil.
   void _openAuth(BuildContext context, {required bool register}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -17,6 +23,8 @@ class LandingScreen extends StatelessWidget {
   }
 
   @override
+  // Batas lebar menjaga tampilan ponsel di layar besar. Scroll mengakomodasi
+  // layar pendek; Stack menumpuk dekorasi di belakang tombol dan teks.
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xff19532b),
     body: SafeArea(
@@ -33,6 +41,7 @@ class LandingScreen extends StatelessWidget {
                       Positioned(
                         left: -200,
                         bottom: -105,
+                        // Dekorasi tidak menerima sentuhan supaya gambar tidak menutupi area tombol.
                         child: IgnorePointer(
                           child: Image.asset(
                             'assets/landing/sun.png',
@@ -107,6 +116,8 @@ class LandingScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 28),
+                            // Kedua tombol hanya berbeda flag register: true membuka daftar, false login.
+                            // Sesi diteruskan ke modul teman supaya hasil login terdeteksi navigasi utama.
                             FilledButton(
                               onPressed: () =>
                                   _openAuth(context, register: true),
@@ -163,6 +174,7 @@ class LandingScreen extends StatelessWidget {
   );
 }
 
+// Pembungkus navigasi login/daftar; menghubungkan hasil sesi ke navbar bersama.
 class _AuthFlow extends StatefulWidget {
   const _AuthFlow({required this.session, required this.register});
   final AuthSession session;
@@ -173,11 +185,15 @@ class _AuthFlow extends StatefulWidget {
 
 class _AuthFlowState extends State<_AuthFlow> {
   @override
+  // Mulai mendengarkan hasil autentikasi saat alur login/daftar dibuka.
   void initState() {
     super.initState();
     widget.session.addListener(_sessionChanged);
   }
 
+  // Sesudah user tersedia, jadwalkan popUntil setelah frame selesai agar tidak
+  // mengubah Navigator saat widget masih sedang dibangun. MainNavigation membaca
+  // sesi yang sama dan menampilkan beranda role tersebut.
   void _sessionChanged() {
     if (widget.session.user != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -187,12 +203,14 @@ class _AuthFlowState extends State<_AuthFlow> {
   }
 
   @override
+  // Lepaskan listener saat alur autentikasi ditutup, termasuk ketika user Batal.
   void dispose() {
     widget.session.removeListener(_sessionChanged);
     super.dispose();
   }
 
   @override
+  // Pilih halaman autentikasi teman; file ini tidak memvalidasi password sendiri.
   Widget build(BuildContext context) => widget.register
       ? RegisterScreen(session: widget.session)
       : ProfilScreen(session: widget.session);

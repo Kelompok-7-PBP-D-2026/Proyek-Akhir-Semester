@@ -1,3 +1,8 @@
+// TITIK MASUK DAN NAVIGASI BERSAMA
+// File bersama: menyalakan MaterialApp, memulihkan sesi, lalu memilih landing
+// atau navbar berdasarkan role. Modul Profil/Klaim/Venue/Laporan tetap milik teman;
+// file ini hanya membuka halaman mereka dan meneruskan sesi/callback navigasi.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -11,12 +16,15 @@ import 'screens/profil/donor_list_screen.dart';
 import 'screens/profil/profil_screen.dart';
 import 'screens/venue/venue_screen.dart';
 
+// Fungsi pertama yang dijalankan Dart; runApp memasang widget akar aplikasi.
 void main() => runApp(const MbgMobileApp());
 
 class MbgMobileApp extends StatelessWidget {
   const MbgMobileApp({super.key});
 
   @override
+  // MaterialApp menyediakan tema dasar dan Navigator. Halaman awalnya
+  // MainNavigation, yang menentukan apakah pengguna sudah login.
   Widget build(BuildContext context) => MaterialApp(
     title: 'MBG Mobile',
     theme: ThemeData(
@@ -36,13 +44,18 @@ class MainNavigation extends StatefulWidget {
 }
 
 class _MainNavigationState extends State<MainNavigation> {
+  // Gunakan sesi yang disuntikkan atau singleton bersama. index menyimpan tab
+  // terpilih; restoring membedakan sedang mengecek sesi dari benar-benar logout.
   late final AuthSession session = widget.session ?? sharedSession;
   int index = 0;
   bool restoring = false;
 
   @override
+  // initState berjalan sekali saat widget dibuat. Kegagalan restore tidak
+  // menahan loading selamanya; mounted memastikan layar masih terpasang.
   void initState() {
     super.initState();
+    // Pulihkan sesi dulu agar pengguna tidak selalu diminta login ulang.
     if (session.user == null) {
       restoring = true;
       session.restore().catchError((Object _) {}).whenComplete(() {
@@ -51,9 +64,13 @@ class _MainNavigationState extends State<MainNavigation> {
     }
   }
 
+  // Callback nomor tab digunakan navbar dan pintasan beranda; setState meminta
+  // Flutter menggambar ulang halaman terpilih.
   void openTab(int value) => setState(() => index = value);
 
   @override
+  // AnimatedBuilder mendengarkan perubahan sesi (bukan animasi perpindahan tab).
+  // Setelah login/logout, cabang landing/navbar ikut berubah.
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: session,
     builder: (context, _) {
@@ -64,6 +81,8 @@ class _MainNavigationState extends State<MainNavigation> {
         index = 0;
         return LandingScreen(session: session);
       }
+      // Role yang tidak dikenal tidak diberi akses menu sembarangan; pengguna
+      // diarahkan ke profil agar dapat memeriksa sesi/keluar.
       final role = session.user?['role'];
       if (role != 'donor' && role != 'penerima' && role != 'admin') {
         return Scaffold(
@@ -91,6 +110,7 @@ class _MainNavigationState extends State<MainNavigation> {
       }
       final donor = session.user?['role'] == 'donor';
       final admin = role == 'admin';
+      // Isi halaman dan label navbar ditentukan dari role akun saat ini.
       final pages = admin
           ? <Widget>[
               AdminHomeScreen(session: session, onNavigate: openTab),
@@ -106,6 +126,8 @@ class _MainNavigationState extends State<MainNavigation> {
               const VenueScreen(),
               ProfilScreen(session: session),
             ];
+      // Urutan labels dan icons harus sama dengan pages supaya tiap tombol membuka
+      // modul yang benar. Admin mempunyai susunan tab berbeda dari donor/penerima.
       final labels = admin
           ? ['Beranda', 'Venue', 'Laporan', 'Donor', 'Profil']
           : [
@@ -120,6 +142,8 @@ class _MainNavigationState extends State<MainNavigation> {
           : ['home', 'food', donor ? 'inbox' : 'ticket', 'pin', 'user'];
       return Scaffold(
         body: pages[index],
+        // Area navbar berada di luar body modul. SafeArea menghindari area sistem;
+        // Semantics memberitahu pembaca layar tombol mana yang sedang terpilih.
         bottomNavigationBar: Container(
           decoration: const BoxDecoration(
             color: Colors.white,

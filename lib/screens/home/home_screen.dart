@@ -1,3 +1,9 @@
+// BERANDA BERSAMA SESUAI ROLE
+// HomeScreen menampilkan ringkasan donor/penerima; AdminHomeScreen memakai menu admin.
+// Data Donasi berasal dari DonationService; ringkasan Klaim memanggil service teman
+// dengan sesi yang sama. onNavigate berpindah tab melalui main.dart.
+// Widget kecil di bawah memisahkan hero, kartu, statistik, dan teks bergerak.
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,6 +17,7 @@ import '../donasi/donation_detail_screen.dart';
 import '../donasi/donation_service.dart';
 import '../klaim/claim_service.dart';
 import '../klaim/klaim.dart';
+import '../klaim/klaim_form_screen.dart';
 import '../venue/venue_form_screen.dart';
 import '../venue/venue_service.dart';
 
@@ -18,6 +25,87 @@ const _green = Color(0xff19532b);
 const _cream = Color(0xfffbf6e8);
 const _yellow = Color(0xffffca26);
 const _orange = Color(0xfff86015);
+
+// Header bersama untuk semua role, mengikuti avatar dan badge pada Figma.
+class _HomeAvatar extends StatelessWidget {
+  const _HomeAvatar({required this.name, required this.onTap});
+  final String? name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = (name ?? '').trim().split(RegExp(r'\s+'));
+    final initials = words
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word.characters.first.toUpperCase())
+        .join();
+    return Semantics(
+      button: true,
+      label: 'Buka profil',
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: _yellow,
+            border: Border.all(color: _green, width: 2),
+          ),
+          child: Text(
+            initials.isEmpty ? '?' : initials,
+            style: const TextStyle(
+              fontFamily: 'DonationFredoka',
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: _green,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RolePill extends StatelessWidget {
+  const _RolePill(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: _green,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: const BoxDecoration(
+            color: _yellow,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'DonationPoppins',
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: _yellow,
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -52,6 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
     widget.session.addListener(_sessionChanged);
   }
 
+  // Data beranda dipilih menurut role, dengan sesi yang sama untuk tiap service.
   void _load() {
     final isDonor = widget.session.user?['role'] == 'donor';
     donations = service.fetchDonations(mine: isDonor);
@@ -60,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
     claimSummary = _loadClaimSummary();
   }
 
+  // Baca statistik Klaim donor. null berarti data belum dapat dipastikan, bukan 0.
   Future<ClaimStats?> _loadDonorStats() async {
     try {
       return await claims.fetchStats();
@@ -68,9 +158,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  // Porsi tersalurkan dihitung dari semua halaman klaim picked_up. Jika salah satu
+  // halaman gagal, jangan menampilkan total sebagian sebagai angka final.
   Future<int?> _loadDeliveredPortions() async {
     try {
       var total = 0;
+      // Jumlahkan semua halaman klaim selesai, bukan hanya halaman pertama.
       for (var page = 1; page <= 100; page++) {
         final result = await claims.fetchIncoming(
           status: 'picked_up',
@@ -85,6 +178,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
+  // Donor melihat jumlah menunggu; penerima melihat klaim aktif dan kode ambil.
+  // File ini membaca ringkasan, bukan mengimplementasikan transaksi modul Klaim.
   Future<_ClaimSummary?> _loadClaimSummary() async {
     try {
       final role = widget.session.user?['role'];
@@ -110,10 +205,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
+  // Perubahan sesi memuat ulang Future sesuai akun baru, lalu setState memperbarui UI.
   void _sessionChanged() {
     if (mounted) setState(_load);
   }
 
+  // Pintasan beranda membuka form Donasi yang sama. Setelah POST sukses dan
+  // form mengembalikan true, data/statistik beranda dimuat ulang.
   Future<void> _createDonation() async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -186,18 +284,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             const Spacer(),
-                            InkWell(
+                            _HomeAvatar(
+                              name: displayName,
                               onTap: () => widget.onNavigate(4),
-                              borderRadius: BorderRadius.circular(30),
-                              child: CircleAvatar(
-                                backgroundColor: _yellow,
-                                foregroundColor: _green,
-                                child: Text(
-                                  displayName?.isNotEmpty == true
-                                      ? displayName![0].toUpperCase()
-                                      : '?',
-                                ),
-                              ),
                             ),
                           ],
                         ),
@@ -212,19 +301,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 style: const TextStyle(
                                   fontFamily: 'DonationFredoka',
                                   fontSize: 20,
+                                  fontWeight: FontWeight.w600,
                                   color: _green,
                                 ),
                               ),
                             ),
                             if (donor || user?['role'] == 'penerima')
-                              Chip(
-                                label: Text(donor ? 'Donor' : 'Penerima'),
-                                backgroundColor: _green,
-                                labelStyle: const TextStyle(
-                                  color: _yellow,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                              _RolePill(donor ? 'Donor' : 'Penerima'),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -533,6 +616,8 @@ class _DonationPreview extends StatelessWidget {
                 child: const Text('Donasi belum dapat dimuat. Coba lagi'),
               );
             }
+            // Preview hanya menampilkan donasi yang masih bersisa dan belum lewat batas.
+            // Batasi jumlah kartu agar ringkasan tidak berubah menjadi seluruh daftar.
             final items = snapshot.data!.items
                 .where(
                   (d) =>
@@ -551,6 +636,8 @@ class _DonationPreview extends StatelessWidget {
                 ),
               );
             }
+            // Donor membuka detail dengan service/sesi yang sama; hasil edit/hapus
+            // mengabari beranda untuk mengambil ulang data.
             void openDetail(Donation item) async {
               final changed = await Navigator.of(context).push<bool>(
                 MaterialPageRoute(
@@ -564,42 +651,42 @@ class _DonationPreview extends StatelessWidget {
               if (changed == true && context.mounted) onReload();
             }
 
+            // Kartu penerima menuju form Klaim; hasil sukses memuat ulang beranda.
+            void openClaim(Donation item) async {
+              final claim = await Navigator.of(context).push<Claim>(
+                MaterialPageRoute(
+                  builder: (_) => KlaimFormScreen(
+                    donationId: item.id,
+                    service: ClaimService(client: session.moduleClient),
+                  ),
+                ),
+              );
+              if (claim != null && context.mounted) onReload();
+            }
+
             if (donor) {
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final item in items)
-                    InkWell(
+                    _ActiveDonationRow(
+                      donation: item,
                       onTap: () => openDetail(item),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.name,
-                                    style: const TextStyle(
-                                      fontFamily: 'DonationPoppins',
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xff0f2e19),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${item.portionCount} porsi tersisa · ${_deadline(item.pickupEndsAt)}',
-                                    style: const TextStyle(
-                                      fontFamily: 'DonationPoppins',
-                                      fontSize: 11,
-                                      color: Color(0xff4a5d4f),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            _StatusChip(label: item.statusLabel),
-                          ],
+                    ),
+                  if (items.any(
+                    (item) =>
+                        item.totalPortions != null &&
+                        item.claimedPortions != null &&
+                        item.totalPortions! > 0,
+                  ))
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Bar oranye = porsi yang sudah diklaim.',
+                        style: TextStyle(
+                          fontFamily: 'DonationPoppins',
+                          fontSize: 11,
+                          color: Color(0xff4a5d4f),
                         ),
                       ),
                     ),
@@ -614,7 +701,7 @@ class _DonationPreview extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (_, i) => _FoodCard(
                   donation: items[i],
-                  onTap: () => openDetail(items[i]),
+                  onTap: () => openClaim(items[i]),
                 ),
               ),
             );
@@ -636,10 +723,87 @@ class _DonationPreview extends StatelessWidget {
   }
 }
 
+// Porsi diklaim mencakup klaim menunggu dan yang sudah diambil, sesuai API.
+class _ActiveDonationRow extends StatelessWidget {
+  const _ActiveDonationRow({required this.donation, required this.onTap});
+  final Donation donation;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = donation.totalPortions;
+    final claimed = donation.claimedPortions;
+    // Bar hanya digambar jika total dan porsi diklaim benar-benar tersedia.
+    // Porsi pending ikut diklaim; berbeda dengan picked_up yang sudah diambil.
+    final hasProgress = total != null && total > 0 && claimed != null;
+    final remaining = hasProgress
+        ? '${donation.portionCount} dari $total porsi tersisa'
+        : '${donation.portionCount} porsi tersisa';
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        donation.name,
+                        style: const TextStyle(
+                          fontFamily: 'DonationPoppins',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xff0f2e19),
+                        ),
+                      ),
+                      Text(
+                        '$remaining · ${_deadline(donation.pickupEndsAt)}',
+                        style: const TextStyle(
+                          fontFamily: 'DonationPoppins',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xff4a5d4f),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _StatusChip(label: donation.statusLabel),
+              ],
+            ),
+            if (hasProgress) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  // Rasio 0..1 menunjukkan bagian yang sudah diklaim, bukan bagian tersisa.
+                  // clamp menjaga nilai progress tetap valid saat data berubah.
+                  value: (claimed / total).clamp(0.0, 1.0),
+                  minHeight: 8,
+                  backgroundColor: const Color(0xfff3e8cc),
+                  valueColor: const AlwaysStoppedAnimation<Color>(_orange),
+                  semanticsLabel: 'Porsi diklaim: $claimed dari $total porsi',
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 String _deadline(DateTime value) {
   final wib = value.toUtc().add(const Duration(hours: 7));
   String two(int n) => n.toString().padLeft(2, '0');
-  return 'Sebelum ${two(wib.hour)}.${two(wib.minute)} WIB';
+  return 'Sebelum ${two(wib.hour)}.${two(wib.minute)}';
 }
 
 class _StatusChip extends StatelessWidget {
@@ -1180,12 +1344,9 @@ class AdminHomeScreen extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  IconButton(
-                    onPressed: () => onNavigate(4),
-                    icon: const Icon(
-                      Icons.account_circle_outlined,
-                      color: _green,
-                    ),
+                  _HomeAvatar(
+                    name: session.user?['username']?.toString() ?? 'Admin',
+                    onTap: () => onNavigate(4),
                   ),
                 ],
               ),
@@ -1199,14 +1360,11 @@ class AdminHomeScreen extends StatelessWidget {
                         fontFamily: 'DonationFredoka',
                         color: _green,
                         fontSize: 20,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  const Chip(
-                    label: Text('Admin'),
-                    backgroundColor: _green,
-                    labelStyle: TextStyle(color: _yellow),
-                  ),
+                  const _RolePill('Admin'),
                 ],
               ),
               const SizedBox(height: 12),
@@ -1375,6 +1533,8 @@ class _MarqueeStripState extends State<_MarqueeStrip>
   static const _message = 'MAKANAN BERLEBIH GRATIS';
 
   @override
+  // Hormati pengaturan kurangi animasi. Jika animasi diizinkan, controller
+  // mengulang pergerakan teks; saat widget dilepas controller harus di-dispose.
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -1399,6 +1559,8 @@ class _MarqueeStripState extends State<_MarqueeStrip>
       fontSize: 14,
       fontWeight: FontWeight.w900,
     );
+    // Ukur lebar pesan memakai font dan skala teks saat ini, lalu tambahkan
+    // ruang untuk titik/jarak agar pengulangan tidak terpotong di tengah kata.
     final painter = TextPainter(
       text: const TextSpan(text: _message, style: textStyle),
       textDirection: Directionality.of(context),
@@ -1411,6 +1573,8 @@ class _MarqueeStripState extends State<_MarqueeStrip>
         child: GestureDetector(
           key: const ValueKey('home_marquee'),
           behavior: HitTestBehavior.opaque,
+          // Hentikan animasi saat diseret. Geser delta piksel menjadi bagian dari satu
+          // segmen; modulo 1 membuat teks berulang mulus. Lanjutkan setelah drag selesai.
           onHorizontalDragStart: (_) => _animation.stop(),
           onHorizontalDragUpdate: (details) => _animation.value =
               (_animation.value - details.delta.dx / segmentWidth) % 1,
@@ -1611,6 +1775,8 @@ class _AdminStats extends StatefulWidget {
 
 class _AdminStatsState extends State<_AdminStats> {
   late final Future<int?> venueCount = _loadVenueCount();
+  // Admin membaca jumlah Venue dari respons endpoint bersama. Statistik lain
+  // yang belum punya sumber API ditampilkan sebagai tanda belum tersedia.
   Future<int?> _loadVenueCount() async {
     try {
       final response = await widget.session.send('GET', ApiConfig.venue.path);
