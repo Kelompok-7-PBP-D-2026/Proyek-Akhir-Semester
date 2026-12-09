@@ -63,9 +63,11 @@ void main() {
       await tester.tap(find.text('Laporan'));
       await tester.pumpAndSettle();
       expect(paths, contains('/laporan/api/laporan/'));
+      expect(find.text('LAPORAN DAMPAK'), findsOneWidget);
       expect(find.text('Dampak Desember 7'), findsOneWidget);
-      expect(find.text('1 Des 2026 – 9 Des 2026'), findsOneWidget);
-      expect(find.text('1.250 porsi tersalurkan'), findsOneWidget);
+      expect(find.text('1 Des 2026 – 9 Des 2026 · Siap'), findsOneWidget);
+      expect(find.text('1.250'), findsWidgets);
+      expect(find.text('Lihat'), findsOneWidget);
     },
   );
 
@@ -93,13 +95,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dampak Desember 7'));
     await tester.pumpAndSettle();
-    expect(find.text('Detail Laporan'), findsOneWidget);
-    expect(find.text('Porsi tersalurkan'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Donor dihapus'), 200);
-    expect(find.text('1.250 porsi · 2 penerima'), findsOneWidget);
-    await tester.pageBack();
+    expect(find.text('Detail laporan'), findsOneWidget);
+    expect(find.text('DAMPAK DESEMBER 7'), findsOneWidget);
+    expect(find.text('SDG 2'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Donor dihapus'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ListView).last,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text('Tidak tersedia · 2 penerima'), findsOneWidget);
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
-    expect(find.text('Laporan Dampak'), findsOneWidget);
+    expect(find.text('LAPORAN DAMPAK'), findsOneWidget);
   });
 
   testWidgets('pagination fetches subsequent pages on the session origin', (
@@ -117,6 +127,8 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(home: LaporanScreen(session: session)));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
     expect(find.text('Dampak Desember 8'), findsOneWidget);
@@ -124,6 +136,8 @@ void main() {
       requests.last.toString(),
       'https://test.example/laporan/api/laporan/?page=2',
     );
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sebelumnya'));
     await tester.pumpAndSettle();
     expect(find.text('Dampak Desember 7'), findsOneWidget);
@@ -169,7 +183,7 @@ void main() {
     expect(find.text('Porsi tersalurkan belum dihitung'), findsOneWidget);
     await tester.tap(find.text('Dampak Desember 7'));
     await tester.pumpAndSettle();
-    expect(find.text('Belum dihitung'), findsNWidgets(4));
+    expect(find.text('—'), findsNWidgets(3));
     await tester.scrollUntilVisible(
       find.text('Rincian donor belum tersedia untuk laporan ini.'),
       200,
@@ -288,23 +302,25 @@ void main() {
 
     await tester.tap(find.text('Buat laporan'));
     await tester.pumpAndSettle();
-    expect(find.text('Buat Laporan'), findsOneWidget);
+    expect(find.text('BUAT LAPORAN'), findsOneWidget);
 
-    await tester.tap(find.text('Pratinjau dampak'));
+    await tester.tap(find.text('Hitung ulang'));
     await tester.pumpAndSettle();
-    expect(find.text('Pratinjau agregasi klaim'), findsOneWidget);
     expect(find.text('450'), findsOneWidget);
+    expect(
+      find.text(
+        'Angka diambil dari 12 klaim berstatus sudah diambil pada periode ini.',
+      ),
+      findsOneWidget,
+    );
 
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Laporan Baru');
     await tester.enterText(fields.at(1), 'Catatan uji');
 
-    final submitButton = find.text('Buat & hitung laporan');
-    await tester.scrollUntilVisible(
-      submitButton,
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    final submitButton = find.text('Simpan laporan');
+    await tester.drag(find.byType(ListView).last, const Offset(0, -350));
+    await tester.pumpAndSettle();
     await tester.tap(submitButton);
     await tester.pumpAndSettle();
 
@@ -312,7 +328,7 @@ void main() {
     final sentBody = jsonDecode(postReq.body) as Map<String, dynamic>;
     expect(sentBody['judul'], 'Laporan Baru');
     expect(sentBody['catatan'], 'Catatan uji');
-    expect(find.text('Laporan Dampak'), findsOneWidget);
+    expect(find.text('LAPORAN DAMPAK'), findsOneWidget);
     expect(find.text('Laporan Baru'), findsOneWidget);
   });
 
@@ -350,26 +366,23 @@ void main() {
 
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    expect(find.text('Edit Laporan'), findsOneWidget);
+    expect(find.text('EDIT LAPORAN'), findsOneWidget);
 
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Laporan Diubah');
     await tester.enterText(fields.at(1), 'Catatan baru');
 
     final saveButton = find.text('Simpan perubahan');
-    await tester.scrollUntilVisible(
-      saveButton,
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.drag(find.byType(ListView).last, const Offset(0, -350));
+    await tester.pumpAndSettle();
     await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(requests.any((r) => r.method == 'PATCH'), isTrue);
-    expect(find.text('Laporan Diubah'), findsOneWidget);
+    expect(find.text('LAPORAN DIUBAH'), findsOneWidget);
     expect(find.text('Catatan baru'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('Laporan Diubah'), findsOneWidget);
   });
@@ -399,7 +412,9 @@ void main() {
       await tester.tap(find.text('Dampak Desember 7'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Hitung ulang'));
+      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hitung ulang data'));
       await tester.pumpAndSettle();
       expect(
         find.text('Perhitungan belum berhasil. Hasil sebelumnya tetap tersimpan.'),
@@ -407,7 +422,9 @@ void main() {
       );
 
       failRecalc = false;
-      await tester.tap(find.text('Hitung ulang'));
+      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hitung ulang data'));
       await tester.pumpAndSettle();
       expect(find.text('2.500'), findsOneWidget);
     },
@@ -430,18 +447,18 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: LaporanScreen(session: session)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dampak Desember 7'));
-    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Hapus'));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -250));
     await tester.pumpAndSettle();
-    expect(find.text('Hapus laporan?'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus laporan ini?'), findsOneWidget);
 
-    await tester.tap(find.text('Hapus').last);
+    await tester.tap(find.text('Ya, hapus'));
     await tester.pumpAndSettle();
 
     expect(deleted, isTrue);
-    expect(find.text('Laporan Dampak'), findsOneWidget);
+    expect(find.text('LAPORAN DAMPAK'), findsOneWidget);
     expect(find.text('Belum ada laporan.'), findsOneWidget);
   });
 
