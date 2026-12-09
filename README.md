@@ -228,25 +228,17 @@ direview anggota lain sebelum merge.
 
 ## AI Disclosure
 
-Pengembangan proyek ini memanfaatkan bantuan AI, untuk
-membantu memahami kebutuhan, menyusun dan merevisi kode, menelusuri error,
-menyiapkan pengujian, serta menulis dokumentasi. Tingkat pemanfaatannya dapat
-berbeda antaranggota; pernyataan ini tidak berarti setiap anggota menggunakan
-alat yang sama pada seluruh pekerjaannya.
+Catatan penggunaan AI disusun per modul dan dilengkapi oleh penanggung jawab
+masing-masing, meliputi alat, tujuan, strategi prompt, contoh penerapan,
+keterbatasan, koreksi, dan hasil pemeriksaan.
 
-Prompt disusun dengan menyertakan tujuan fitur, konteks kode, kontrak API,
-referensi desain, dan batasan perubahan. Hasil bantuan AI diperiksa kembali
-melalui pembacaan kode, pengujian otomatis, serta pemeriksaan antarmuka dan
-transaksi dengan backend. Implementasi dan keputusan akhir tetap menjadi
-tanggung jawab tim.
-
-AI memiliki keterbatasan dalam memahami konteks aplikasi, ketepatan asumsi,
-kesesuaian desain, dan cakupan pengujian. Selama pengembangan, hasil awal yang
-belum sesuai ditinjau dan dikoreksi, antara lain dengan menyesuaikan parsing
-terhadap respons API aktual, memperbaiki layout berdasarkan referensi visual,
-dan memeriksa kembali hak akses serta perubahan data di server. Kelulusan tes
-otomatis tidak dianggap sebagai bukti bahwa seluruh perilaku aplikasi telah
-teruji pada setiap perangkat.
+| Modul | Penanggung jawab | AI Disclosure |
+| --- | --- | --- |
+| Profil Pengguna | Fikri Okto Setiadi | [Baca disclosure Profil](docs/ai-disclosure/profil.md) |
+| Donasi Makanan | Rindu Maharani Nadhirah | [Baca disclosure Donasi](docs/ai-disclosure/donasi.md) |
+| Klaim dan Reservasi | Kireina Naura Alifa | [Baca disclosure Klaim](docs/ai-disclosure/klaim.md) |
+| Venue dan Lokasi | Immanuel Marvin Pandjaitan | [Baca disclosure Venue](docs/ai-disclosure/venue.md) |
+| Laporan Dampak | Joshua Imanuel Setiawan | [Baca disclosure Laporan](docs/ai-disclosure/laporan.md) |
 
 ## Video Promosi (Bonus)
 
