@@ -2,6 +2,7 @@
 // HomeScreen menampilkan ringkasan donor/penerima; AdminHomeScreen memakai menu admin.
 // Data Donasi berasal dari DonationService; ringkasan Klaim memanggil service teman
 // dengan sesi yang sama. onNavigate berpindah tab melalui main.dart.
+// Semua role membaca dampak tahunan melalui LaporanService milik Joshua.
 // Widget kecil di bawah memisahkan hero, kartu, statistik, dan teks bergerak.
 
 import 'dart:convert';
@@ -22,13 +23,17 @@ import '../laporan/laporan.dart';
 import '../venue/venue_form_screen.dart';
 import '../venue/venue_service.dart';
 
-Future<PratinjauLaporan?> _fetchImpactSummary(AuthSession session) async {
-  await Future<void>.value();
-  try {
-    return await LaporanService(session).ringkasan();
-  } catch (_) {
-    return null;
-  }
+// Endpoint Joshua ini hanya memberi angka agregat untuk pengguna login.
+// Error tetap diteruskan ke FutureBuilder agar 404/503 tidak dianggap angka 0.
+Future<PratinjauLaporan?> _fetchImpactSummary(AuthSession session) {
+  final Future<PratinjauLaporan?> request = session.user == null
+      ? Future.value(null)
+      : LaporanService(session).ringkasan();
+  // ListView baru membangun bagian Dampak saat mendekati layar. Pasang listener
+  // error sejak request dimulai; FutureBuilder tetap menerima error yang sama
+  // ketika bagian itu dibangun, sehingga pesan dan tombol retry tetap muncul.
+  request.ignore();
+  return request;
 }
 
 const _green = Color(0xff19532b);
@@ -267,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onRefresh: () async {
                 setState(_load);
                 try {
-                  await donations;
+                  await Future.wait<Object?>([donations, impactSummary]);
                 } catch (_) {}
               },
               child: ListView(
@@ -391,9 +396,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   _HowItWorks(donor: donor),
                   if (!donor) const _MarqueeStrip(),
-                  _ImpactSection(
-                    session: widget.session,
-                    impactSummary: impactSummary,
+                  FutureBuilder<PratinjauLaporan?>(
+                    future: impactSummary,
+                    builder: (_, impact) => _ImpactSection(
+                      summary: impact,
+                      periodLabel: 'tahun berjalan',
+                      onRetry: () => setState(_load),
+                    ),
                   ),
                 ],
               ),
@@ -1135,36 +1144,29 @@ class _StatCard extends StatelessWidget {
   );
 }
 
-class _ImpactSection extends StatefulWidget {
+class _ImpactSection extends StatelessWidget {
   const _ImpactSection({
-    required this.session,
-    this.impactSummary,
     this.inset = 20,
+    this.summary,
+    this.onRetry,
+    this.periodLabel,
   });
-  final AuthSession session;
-  final Future<PratinjauLaporan?>? impactSummary;
   final double inset;
+  final AsyncSnapshot<PratinjauLaporan?>? summary;
+  final VoidCallback? onRetry;
+  final String? periodLabel;
 
-  @override
-  State<_ImpactSection> createState() => _ImpactSectionState();
-}
-
-class _ImpactSectionState extends State<_ImpactSection> {
-  late Future<PratinjauLaporan?> _summaryFuture =
-      widget.impactSummary ?? _fetchImpactSummary(widget.session);
-
-  @override
-  void didUpdateWidget(covariant _ImpactSection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.impactSummary != oldWidget.impactSummary &&
-        widget.impactSummary != null) {
-      _summaryFuture = widget.impactSummary!;
-    }
-  }
-
+  // Angka global berasal dari ringkasan periode, bukan menjumlahkan snapshot
+  // laporan yang periodenya dapat tumpang tindih. null tetap ditampilkan sebagai
+  // belum tersedia; angka 0 hanya muncul jika server benar-benar mengirim 0.
+  PratinjauLaporan? get data =>
+      summary?.connectionState == ConnectionState.done &&
+          summary?.hasError == false
+      ? summary?.data
+      : null;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(widget.inset, 26, widget.inset, 30),
+    padding: EdgeInsets.fromLTRB(inset, 26, inset, 30),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1197,56 +1199,47 @@ class _ImpactSectionState extends State<_ImpactSection> {
           ],
         ),
         const SizedBox(height: 14),
-        FutureBuilder<PratinjauLaporan?>(
-          future: _summaryFuture,
-          builder: (_, snapshot) {
-            final summary = snapshot.data;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _StatCard(
-                          value: summary == null
-                              ? '—'
-                              : angkaLaporan(summary.totalPorsi),
-                          label: 'porsi tersalurkan semester ini',
-                          color: _green,
-                          valueColor: _yellow,
-                          labelColor: const Color(0xfff3e8cc),
-                          centered: true,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _StatCard(
-                          value: summary == null
-                              ? '—'
-                              : angkaLaporan(summary.jumlahDonor),
-                          label: 'pihak acara ikut berdonasi',
-                          color: _yellow,
-                          valueColor: _green,
-                          labelColor: _green,
-                          centered: true,
-                        ),
-                      ),
-                    ],
-                  ),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _StatCard(
+                  value: data == null ? '—' : angkaLaporan(data!.totalPorsi),
+                  label: 'porsi tersalurkan tahun ini',
+                  color: _green,
+                  valueColor: _yellow,
+                  labelColor: Color(0xfff3e8cc),
+                  centered: true,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  summary == null
-                      ? 'Data dampak belum tersedia.'
-                      : 'Data dampak tahun berjalan dari klaim yang sudah diambil.',
-                  style: const TextStyle(fontSize: 11, color: Color(0xff4a5d4f)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatCard(
+                  value: data == null ? '—' : angkaLaporan(data!.jumlahDonor),
+                  label: 'pihak acara ikut berdonasi',
+                  color: _yellow,
+                  valueColor: _green,
+                  labelColor: _green,
+                  centered: true,
                 ),
-              ],
-            );
-          },
+              ),
+            ],
+          ),
         ),
+        const SizedBox(height: 8),
+        Text(
+          summary == null
+              ? 'Data dampak belum tersedia.'
+              : summary!.connectionState != ConnectionState.done
+              ? 'Memuat data dampak…'
+              : summary!.hasError
+              ? 'Data dampak belum dapat dimuat.'
+              : 'Klaim yang sudah diambil pada $periodLabel.',
+          style: const TextStyle(fontSize: 11, color: Color(0xff4a5d4f)),
+        ),
+        if (summary?.hasError == true && onRetry != null)
+          TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
       ],
     ),
   );
@@ -1368,7 +1361,7 @@ class _HowItWorks extends StatelessWidget {
 }
 
 /// Beranda admin memakai alur navigasi yang sama ketika API sesi menyediakan role admin.
-class AdminHomeScreen extends StatelessWidget {
+class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({
     super.key,
     required this.session,
@@ -1378,118 +1371,190 @@ class AdminHomeScreen extends StatelessWidget {
   final ValueChanged<int> onNavigate;
 
   @override
+  State<AdminHomeScreen> createState() => _AdminHomeScreenState();
+}
+
+class _AdminHomeScreenState extends State<AdminHomeScreen> {
+  late Future<PratinjauLaporan?> _impact;
+  AuthSession get session => widget.session;
+  void onNavigate(int index) => widget.onNavigate(index);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadImpact();
+    session.addListener(_reloadImpact);
+  }
+
+  // Gunakan service Joshua dan cookie sesi yang sama. Backend menentukan periode
+  // tahun berjalan menurut WIB. Tidak perlu membuat/menyimpan laporan baru;
+  // endpoint CRUD dan detail Laporan tetap khusus admin.
+  void _loadImpact() {
+    _impact = _fetchImpactSummary(session);
+  }
+
+  void _reloadImpact() {
+    if (mounted) setState(_loadImpact);
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != session) {
+      oldWidget.session.removeListener(_reloadImpact);
+      session.addListener(_reloadImpact);
+      _loadImpact();
+    }
+  }
+
+  @override
+  void dispose() {
+    session.removeListener(_reloadImpact);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: _cream,
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Row(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              _reloadImpact();
+              try {
+                await _impact;
+              } catch (_) {
+                // FutureBuilder menampilkan error dan tombol mencoba kembali.
+              }
+            },
+            child: FutureBuilder<PratinjauLaporan?>(
+              future: _impact,
+              builder: (context, impact) => ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(20),
                 children: [
-                  Image.asset('assets/donasi/logo.png', width: 44, height: 44),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'MBG',
-                    style: TextStyle(
-                      fontFamily: 'DonationFredoka',
-                      fontSize: 22,
-                      color: _green,
-                    ),
-                  ),
-                  const Spacer(),
-                  _HomeAvatar(
-                    name: session.user?['username']?.toString() ?? 'Admin',
-                    onTap: () => onNavigate(4),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Halo, ${session.user?['username'] ?? 'Admin'}!',
-                      style: const TextStyle(
-                        fontFamily: 'DonationFredoka',
-                        color: _green,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
+                  Row(
+                    children: [
+                      Image.asset(
+                        'assets/donasi/logo.png',
+                        width: 44,
+                        height: 44,
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'MBG',
+                        style: TextStyle(
+                          fontFamily: 'DonationFredoka',
+                          fontSize: 22,
+                          color: _green,
+                        ),
+                      ),
+                      const Spacer(),
+                      _HomeAvatar(
+                        name: session.user?['username']?.toString() ?? 'Admin',
+                        onTap: () => onNavigate(4),
+                      ),
+                    ],
                   ),
-                  const _RolePill('Admin'),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _RoleHero(
-                eyebrow: 'UNTUK ADMIN',
-                titleStart: 'PANTAU ',
-                titleHighlight: 'DAMPAK MBG',
-                titleEnd: ' DI KAMPUS',
-                description: 'Lihat laporan dan kelola informasi bersama.',
-                button: 'Lihat laporan',
-                icon: 'plus',
-                illustration: 'admin',
-                onTap: () => onNavigate(2),
-              ),
-              const SizedBox(height: 14),
-              _AdminStats(session: session),
-              const SizedBox(height: 20),
-              const _FullBleedMarquee(),
-              const SizedBox(height: 24),
-              const _SectionTitle(first: 'AKSES ', highlight: 'CEPAT'),
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, constraints) => Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    _AdminShortcut(
-                      width: (constraints.maxWidth - 10) / 2,
-                      label: 'Kelola venue',
-                      subtitle: 'Lihat lokasi pengambilan',
-                      icon: Icons.place_outlined,
-                      color: _yellow,
-                      onTap: () => onNavigate(1),
-                    ),
-                    _AdminShortcut(
-                      width: (constraints.maxWidth - 10) / 2,
-                      label: 'Laporan dampak',
-                      subtitle: 'Lihat laporan',
-                      icon: Icons.bar_chart,
-                      color: const Color(0xff9abc04),
-                      onTap: () => onNavigate(2),
-                    ),
-                    _AdminShortcut(
-                      width: (constraints.maxWidth - 10) / 2,
-                      label: 'Daftar donor',
-                      subtitle: 'Lihat daftar donor',
-                      icon: Icons.people_outline,
-                      color: const Color(0xfff3e8cc),
-                      onTap: () => onNavigate(3),
-                    ),
-                    _AdminShortcut(
-                      width: (constraints.maxWidth - 10) / 2,
-                      label: 'Tambah venue',
-                      subtitle: 'Cari lewat peta',
-                      icon: Icons.add,
-                      color: Colors.white,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => VenueFormScreen(
-                            service: VenueService(client: session.moduleClient),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Halo, ${session.user?['username'] ?? 'Admin'}!',
+                          style: const TextStyle(
+                            fontFamily: 'DonationFredoka',
+                            color: _green,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
+                      const _RolePill('Admin'),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _RoleHero(
+                    eyebrow: 'UNTUK ADMIN',
+                    titleStart: 'PANTAU ',
+                    titleHighlight: 'DAMPAK MBG',
+                    titleEnd: ' DI KAMPUS',
+                    description: 'Lihat laporan dan kelola informasi bersama.',
+                    button: 'Lihat laporan',
+                    icon: 'plus',
+                    illustration: 'admin',
+                    onTap: () => onNavigate(2),
+                  ),
+                  const SizedBox(height: 14),
+                  _AdminStats(
+                    session: session,
+                    impact: impact,
+                    request: _impact,
+                  ),
+                  const SizedBox(height: 20),
+                  const _FullBleedMarquee(),
+                  const SizedBox(height: 24),
+                  const _SectionTitle(first: 'AKSES ', highlight: 'CEPAT'),
+                  const SizedBox(height: 12),
+                  LayoutBuilder(
+                    builder: (context, constraints) => Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        _AdminShortcut(
+                          width: (constraints.maxWidth - 10) / 2,
+                          label: 'Kelola venue',
+                          subtitle: 'Lihat lokasi pengambilan',
+                          icon: Icons.place_outlined,
+                          color: _yellow,
+                          onTap: () => onNavigate(1),
+                        ),
+                        _AdminShortcut(
+                          width: (constraints.maxWidth - 10) / 2,
+                          label: 'Laporan dampak',
+                          subtitle: 'Lihat laporan',
+                          icon: Icons.bar_chart,
+                          color: const Color(0xff9abc04),
+                          onTap: () => onNavigate(2),
+                        ),
+                        _AdminShortcut(
+                          width: (constraints.maxWidth - 10) / 2,
+                          label: 'Daftar donor',
+                          subtitle: 'Lihat daftar donor',
+                          icon: Icons.people_outline,
+                          color: const Color(0xfff3e8cc),
+                          onTap: () => onNavigate(3),
+                        ),
+                        _AdminShortcut(
+                          width: (constraints.maxWidth - 10) / 2,
+                          label: 'Tambah venue',
+                          subtitle: 'Cari lewat peta',
+                          icon: Icons.add,
+                          color: Colors.white,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => VenueFormScreen(
+                                service: VenueService(
+                                  client: session.moduleClient,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  _ImpactSection(
+                    inset: 0,
+                    summary: impact,
+                    onRetry: _reloadImpact,
+                    periodLabel: 'tahun berjalan',
+                  ),
+                ],
               ),
-              _ImpactSection(session: session, inset: 0),
-            ],
+            ),
           ),
         ),
       ),
@@ -1823,19 +1888,29 @@ class _ClaimSummaryCard extends StatelessWidget {
 }
 
 class _AdminStats extends StatefulWidget {
-  const _AdminStats({required this.session});
+  const _AdminStats({
+    required this.session,
+    required this.impact,
+    required this.request,
+  });
   final AuthSession session;
+  final AsyncSnapshot<PratinjauLaporan?> impact;
+  final Future<PratinjauLaporan?> request;
   @override
   State<_AdminStats> createState() => _AdminStatsState();
 }
 
 class _AdminStatsState extends State<_AdminStats> {
-  late final Future<int?> venueCount = _loadVenueCount();
-  late final Future<PratinjauLaporan?> impactSummary = _fetchImpactSummary(
-    widget.session,
-  );
-  // Admin membaca jumlah Venue dari endpoint venue serta total porsi dan donor
-  // aktif dari endpoint ringkasan laporan agar tidak terjadi hitungan ganda.
+  late Future<int?> venueCount = _loadVenueCount();
+
+  // Pull-to-refresh dan pergantian sesi juga memperbarui jumlah venue.
+  @override
+  void didUpdateWidget(covariant _AdminStats oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.request != widget.request) venueCount = _loadVenueCount();
+  }
+
+  // Ringkasan dampak dan jumlah Venue tetap memakai endpoint masing-masing.
   Future<int?> _loadVenueCount() async {
     try {
       final response = await widget.session.send('GET', ApiConfig.venue.path);
@@ -1849,50 +1924,51 @@ class _AdminStatsState extends State<_AdminStats> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<PratinjauLaporan?>(
-    future: impactSummary,
-    builder: (_, impactSnapshot) {
-      final summary = impactSnapshot.data;
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _StatCard(
-                value: summary == null ? '—' : angkaLaporan(summary.totalPorsi),
-                label: 'porsi',
-                color: _green,
-                valueColor: _yellow,
-                labelColor: const Color(0xfff3e8cc),
-              ),
+  Widget build(BuildContext context) {
+    final data =
+        widget.impact.connectionState == ConnectionState.done &&
+            !widget.impact.hasError
+        ? widget.impact.data
+        : null;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _StatCard(
+              value: data == null ? '—' : angkaLaporan(data.totalPorsi),
+              label: 'porsi',
+              color: _green,
+              valueColor: _yellow,
+              labelColor: Color(0xfff3e8cc),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _StatCard(
-                value: summary == null ? '—' : angkaLaporan(summary.jumlahDonor),
-                label: 'donor aktif',
-                color: _yellow,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _StatCard(
+              value: data == null ? '—' : angkaLaporan(data.jumlahDonor),
+              label: 'donor berdonasi',
+              color: _yellow,
+              valueColor: _green,
+              labelColor: _green,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FutureBuilder<int?>(
+              future: venueCount,
+              builder: (_, snapshot) => _StatCard(
+                value: snapshot.data?.toString() ?? '—',
+                label: 'venue',
+                color: Colors.white,
                 valueColor: _green,
-                labelColor: _green,
+                labelColor: const Color(0xff4a5d4f),
+                outlined: true,
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FutureBuilder<int?>(
-                future: venueCount,
-                builder: (_, snapshot) => _StatCard(
-                  value: snapshot.data?.toString() ?? '—',
-                  label: 'venue',
-                  color: Colors.white,
-                  valueColor: _green,
-                  labelColor: const Color(0xff4a5d4f),
-                  outlined: true,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
+          ),
+        ],
+      ),
+    );
+  }
 }
