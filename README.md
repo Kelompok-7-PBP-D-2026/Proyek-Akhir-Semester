@@ -62,7 +62,7 @@ Django REST Framework milik modul tersebut.
 
 ## Desain Figma
 
-https://www.figma.com/design/pe8sMgak0HFt6aJ8HDKDDI/Untitled?node-id=0-1&t=gtbSmqaM9Dz7bjkh-1
+https://www.figma.com/design/TuznX07cfhrPFHwPTljmk3/PBP-D7---Mobile--Final-?node-id=0-1&t=kAT4WKPcU9faQydN-1
 
 ## Tautan APK
 
@@ -110,5 +110,6 @@ menuntut login, endpoint baca klaim/laporan/profil hanya untuk pengguna terkait.
 | Venue dan Lokasi | `GET/POST/PUT/DELETE /venue/api/venue/` | baca publik; tulis wajib login |
 | Laporan Dampak | `GET /laporan/api/laporan/` | login (read-only) |
 
-Pembatalan klaim, verifikasi kode ambil, dan ekspor laporan masih memakai
-halaman web sampai halaman mobile-nya selesai.
+Pembatalan klaim (penerima), verifikasi kode ambil, dan penghapusan klaim
+(donor) sudah tersedia di halaman mobile Klaim dan Reservasi. Ekspor laporan
+masih memakai situs web.
