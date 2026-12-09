@@ -440,4 +440,61 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final role in ['donor', 'penerima', 'admin']) {
+    testWidgets('$role home reads non-admin impact summary from ringkasan endpoint', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final session = AuthSession(
+        client: MockClient((request) async {
+          if (request.url.path == '/laporan/api/laporan/ringkasan/') {
+            return http.Response(
+              '{"periode_mulai":"2026-01-01","periode_selesai":"2026-12-31","total_porsi":1240,"jumlah_donor":86,"jumlah_penerima":412,"jumlah_klaim":214}',
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/venue/api/venue/')) {
+            return http.Response('[{"id":1},{"id":2}]', 200);
+          }
+          if (request.url.path.endsWith('/incoming/stats/')) {
+            return http.Response('{"waiting":0,"picked_up":0,"not_picked":0}', 200);
+          }
+          if (request.url.path.endsWith('/incoming/') ||
+              request.url.path.endsWith('/klaim/api/claim/')) {
+            return http.Response('{"count":0,"next":null,"results":[]}', 200);
+          }
+          return http.Response('[]', 200);
+        }),
+      )..user = {'username': 'Joshua', 'role': role};
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: MainNavigation(session: session),
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (role != 'admin') {
+        await tester.scrollUntilVisible(
+          find.text('1.240'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('1.240'), findsWidgets);
+      expect(find.text('86'), findsWidgets);
+      if (role == 'admin') {
+        expect(find.text('2'), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

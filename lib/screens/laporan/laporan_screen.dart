@@ -22,6 +22,15 @@ class _LaporanScreenState extends State<LaporanScreen> {
   String _status = '';
   int page = 1;
   late Future<HalamanLaporan> future = service.daftar(page);
+  late Future<PratinjauLaporan?> ringkasanFuture = _loadRingkasan();
+
+  Future<PratinjauLaporan?> _loadRingkasan() async {
+    try {
+      return await service.ringkasan();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   void dispose() {
@@ -31,9 +40,11 @@ class _LaporanScreenState extends State<LaporanScreen> {
 
   Future<void> load(int target) async {
     final request = service.daftar(target, query: _query, status: _status);
+    final ringkasanRequest = _loadRingkasan();
     setState(() {
       page = target;
       future = request;
+      ringkasanFuture = ringkasanRequest;
     });
     // FutureBuilder displays errors, including during pull-to-refresh.
     try {
@@ -153,16 +164,6 @@ class _LaporanScreenState extends State<LaporanScreen> {
             return LaporanError(error: snapshot.error, onRetry: () => load(page));
           }
           final data = snapshot.requireData;
-          final calculated = data.laporan.where((l) => l.totalPorsi != null);
-          final sumPorsi = calculated.isEmpty
-              ? null
-              : calculated.fold<int>(0, (s, l) => s + (l.totalPorsi ?? 0));
-          final sumDonor = calculated.isEmpty
-              ? null
-              : calculated.fold<int>(0, (s, l) => s + (l.jumlahDonor ?? 0));
-          final sumPenerima = calculated.isEmpty
-              ? null
-              : calculated.fold<int>(0, (s, l) => s + (l.jumlahPenerima ?? 0));
 
           return RefreshIndicator(
             onRefresh: () => load(1),
@@ -236,11 +237,17 @@ class _LaporanScreenState extends State<LaporanScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                LaporanStatTilesRow(
-                  totalPorsi: sumPorsi,
-                  jumlahDonor: sumDonor,
-                  jumlahPenerima: sumPenerima,
-                  donorLabel: 'donor aktif',
+                FutureBuilder<PratinjauLaporan?>(
+                  future: ringkasanFuture,
+                  builder: (_, ringkasanSnapshot) {
+                    final summary = ringkasanSnapshot.data;
+                    return LaporanStatTilesRow(
+                      totalPorsi: summary?.totalPorsi,
+                      jumlahDonor: summary?.jumlahDonor,
+                      jumlahPenerima: summary?.jumlahPenerima,
+                      donorLabel: 'donor aktif',
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 ValueListenableBuilder<TextEditingValue>(

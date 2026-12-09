@@ -117,6 +117,14 @@ void main() {
   ) async {
     final requests = <Uri>[];
     final session = sessionFor((request) async {
+      if (request.url.path == '/laporan/api/laporan/ringkasan/') {
+        return jsonResponse({
+          'total_porsi': 1250,
+          'jumlah_donor': 1,
+          'jumlah_penerima': 2,
+          'jumlah_klaim': 3,
+        });
+      }
       requests.add(request.url);
       if (request.url.queryParameters['page'] == '2') {
         return jsonResponse(page([report(id: 8)], previous: '?page=1'));
@@ -247,6 +255,14 @@ void main() {
   ) async {
     final requests = <Uri>[];
     final session = sessionFor((request) async {
+      if (request.url.path == '/laporan/api/laporan/ringkasan/') {
+        return jsonResponse({
+          'total_porsi': 1250,
+          'jumlah_donor': 1,
+          'jumlah_penerima': 2,
+          'jumlah_klaim': 3,
+        });
+      }
       requests.add(request.url);
       if (request.url.queryParameters['status'] == 'draf') {
         return jsonResponse(page([report(id: 9, portions: null)]));
@@ -487,4 +503,37 @@ void main() {
     );
     expect(pesanLaporan(err503), 'Data klaim belum dapat dihitung.');
   });
+
+  testWidgets(
+    'summary tiles read ringkasan endpoint instead of summing overlapping reports',
+    (tester) async {
+      final session = sessionFor((request) async {
+        if (request.url.path == '/laporan/api/laporan/ringkasan/') {
+          return jsonResponse({
+            'periode_mulai': '2026-01-01',
+            'periode_selesai': '2026-12-31',
+            'total_porsi': 1500,
+            'jumlah_donor': 12,
+            'jumlah_penerima': 45,
+            'jumlah_klaim': 30,
+          });
+        }
+        return jsonResponse(
+          page([
+            report(id: 7, portions: 1250),
+            report(id: 8, portions: 1250),
+          ]),
+        );
+      });
+
+      await tester.pumpWidget(MaterialApp(home: LaporanScreen(session: session)));
+      await tester.pumpAndSettle();
+
+      // Overlapping reports on the page total 2.500, but summary must show 1.500 from ringkasan/.
+      expect(find.text('1.500'), findsOneWidget);
+      expect(find.text('12'), findsOneWidget);
+      expect(find.text('45'), findsOneWidget);
+      expect(find.text('2.500'), findsNothing);
+    },
+  );
 }

@@ -110,7 +110,7 @@ menuntut login, endpoint baca klaim/laporan/profil hanya untuk pengguna terkait.
 | Donasi Makanan | `GET/POST/PUT/DELETE /donasi/api/donasi/` | baca publik; tulis wajib login, donor di-set dari sesi |
 | Klaim dan Reservasi | `GET/POST/PUT/DELETE /klaim/api/claim/` | login; tiap pengguna hanya melihat klaim yang dibuat/ditujukan kepadanya |
 | Venue dan Lokasi | `GET/POST/PUT/DELETE /venue/api/venue/` | baca publik; tulis wajib login |
-| Laporan Dampak | `GET/POST/PUT/PATCH/DELETE /laporan/api/laporan/`, `POST /laporan/api/laporan/<id>/hitung-ulang/`, `GET /laporan/api/laporan/pratinjau/`, `GET /laporan/api/laporan/akses/` | khusus admin aktif (`IsAdminAktif`), kecuali `akses/` untuk pengguna login |
+| Laporan Dampak | `GET/POST/PUT/PATCH/DELETE /laporan/api/laporan/`, `POST /laporan/api/laporan/<id>/hitung-ulang/`, `GET /laporan/api/laporan/pratinjau/`, `GET /laporan/api/laporan/ringkasan/`, `GET /laporan/api/laporan/akses/` | khusus admin aktif (`IsAdminAktif`), kecuali `ringkasan/` dan `akses/` untuk pengguna login |
 
 Pembatalan klaim (penerima), verifikasi kode ambil, dan penghapusan klaim
 (donor) sudah tersedia di halaman mobile Klaim dan Reservasi. Ekspor PDF/CSV
