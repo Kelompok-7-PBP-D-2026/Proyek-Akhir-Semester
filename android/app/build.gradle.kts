@@ -1,7 +1,25 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Kunci release tetap sama antar-build agar APK baru dapat memperbarui APK lama.
+// Password hanya dibaca dari android/key.properties yang diabaikan Git.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+// Debug tetap dapat dijalankan tanpa kunci release. Build release harus memakai
+// kunci kelompok, bukan debug key yang berbeda pada setiap runner GitHub.
+if (gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }) {
+    check(keystorePropertiesFile.exists()) {
+        "Release signing belum disiapkan. Ikuti docs/ANDROID_RELEASE.md."
+    }
 }
 
 android {
@@ -15,7 +33,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Pertahankan ID ini pada versi berikutnya agar tetap aplikasi yang sama.
         applicationId = "com.kelompok7.mbg_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -29,11 +47,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 }

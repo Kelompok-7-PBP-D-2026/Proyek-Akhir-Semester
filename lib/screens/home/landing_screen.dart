@@ -32,141 +32,154 @@ class LandingScreen extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: -200,
-                        bottom: -105,
-                        // Dekorasi tidak menerima sentuhan supaya gambar tidak menutupi area tombol.
-                        child: IgnorePointer(
-                          child: Image.asset(
-                            'assets/landing/sun.png',
-                            width: 450,
-                            height: 450,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        right: -175,
-                        bottom: -110,
-                        child: IgnorePointer(
-                          child: Image.asset(
-                            'assets/landing/donor.png',
-                            width: 500,
-                            height: 500,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Image.asset(
-                                  'assets/donasi/logo.png',
-                                  width: 44,
-                                  height: 44,
-                                ),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  'MBG',
-                                  style: TextStyle(
-                                    fontFamily: 'DonationFredoka',
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xfff3e8cc),
-                                  ),
-                                ),
-                              ],
+            builder: (context, constraints) {
+              // Kedua ilustrasi mengecil bersama di layar sempit agar gambar
+              // donor tidak menutupi wajah karakter kiri setelah digeser.
+              final illustrationScale = (constraints.maxWidth / 390).clamp(
+                0.0,
+                1.0,
+              );
+              return SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          // PNG memiliki ruang transparan di kiri sekitar 83 px
+                          // pada ukuran ini. Offset ini menjaga karakter di dalam
+                          // layar tanpa memotong wajah atau tangan kirinya.
+                          left: -80 * illustrationScale,
+                          bottom: -80 * illustrationScale,
+                          // Dekorasi tidak menerima sentuhan supaya gambar tidak menutupi area tombol.
+                          child: IgnorePointer(
+                            child: Image.asset(
+                              'assets/landing/sun.png',
+                              width: 390 * illustrationScale,
+                              height: 390 * illustrationScale,
                             ),
-                            const SizedBox(height: 20),
-                            const Text.rich(
-                              TextSpan(
+                          ),
+                        ),
+                        Positioned(
+                          right: -175 * illustrationScale,
+                          bottom: -110 * illustrationScale,
+                          child: IgnorePointer(
+                            child: Image.asset(
+                              'assets/landing/donor.png',
+                              width: 500 * illustrationScale,
+                              height: 500 * illustrationScale,
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
                                 children: [
-                                  TextSpan(text: 'SELAMATKAN '),
-                                  TextSpan(
-                                    text: 'MAKANAN',
-                                    style: TextStyle(color: Color(0xffffca26)),
+                                  Image.asset(
+                                    'assets/donasi/logo.png',
+                                    width: 44,
+                                    height: 44,
                                   ),
-                                  TextSpan(text: ' DARI SISA ACARA'),
+                                  const SizedBox(width: 8),
+                                  const Text(
+                                    'MBG',
+                                    style: TextStyle(
+                                      fontFamily: 'DonationFredoka',
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xfff3e8cc),
+                                    ),
+                                  ),
                                 ],
                               ),
-                              style: TextStyle(
-                                fontFamily: 'DonationPoppins',
-                                fontSize: 34,
-                                height: 1,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xfff3e8cc),
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            const Text(
-                              'Masuk untuk berbagi atau mencari makanan berlebih di sekitar kampus.',
-                              style: TextStyle(
-                                fontFamily: 'DonationPoppins',
-                                fontSize: 15,
-                                height: 1.5,
-                                color: Color(0xfff3e8cc),
-                              ),
-                            ),
-                            const SizedBox(height: 28),
-                            // Kedua tombol hanya berbeda flag register: true membuka daftar, false login.
-                            // Sesi diteruskan ke modul teman supaya hasil login terdeteksi navigasi utama.
-                            FilledButton(
-                              onPressed: () =>
-                                  _openAuth(context, register: true),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xfff86015),
-                                minimumSize: const Size.fromHeight(48),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                              const SizedBox(height: 20),
+                              const Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(text: 'SELAMATKAN '),
+                                    TextSpan(
+                                      text: 'MAKANAN',
+                                      style: TextStyle(
+                                        color: Color(0xffffca26),
+                                      ),
+                                    ),
+                                    TextSpan(text: ' DARI SISA ACARA'),
+                                  ],
                                 ),
-                              ),
-                              child: const Text(
-                                'Daftar',
                                 style: TextStyle(
                                   fontFamily: 'DonationPoppins',
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                                  fontSize: 34,
+                                  height: 1,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xfff3e8cc),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: () =>
-                                  _openAuth(context, register: false),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xfffbf6e8),
-                                minimumSize: const Size.fromHeight(48),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: const Text(
-                                'Masuk',
+                              const SizedBox(height: 20),
+                              const Text(
+                                'Masuk untuk berbagi atau mencari makanan berlebih di sekitar kampus.',
                                 style: TextStyle(
                                   fontFamily: 'DonationPoppins',
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xff0f2e19),
+                                  fontSize: 15,
+                                  height: 1.5,
+                                  color: Color(0xfff3e8cc),
                                 ),
                               ),
-                            ),
-                            const Spacer(),
-                            const SizedBox(height: 290),
-                          ],
+                              const SizedBox(height: 28),
+                              // Kedua tombol hanya berbeda flag register: true membuka daftar, false login.
+                              // Sesi diteruskan ke modul teman supaya hasil login terdeteksi navigasi utama.
+                              FilledButton(
+                                onPressed: () =>
+                                    _openAuth(context, register: true),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xfff86015),
+                                  minimumSize: const Size.fromHeight(48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Daftar',
+                                  style: TextStyle(
+                                    fontFamily: 'DonationPoppins',
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              FilledButton(
+                                onPressed: () =>
+                                    _openAuth(context, register: false),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xfffbf6e8),
+                                  minimumSize: const Size.fromHeight(48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Masuk',
+                                  style: TextStyle(
+                                    fontFamily: 'DonationPoppins',
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xff0f2e19),
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              const SizedBox(height: 290),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

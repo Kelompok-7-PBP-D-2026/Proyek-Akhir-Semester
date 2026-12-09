@@ -406,8 +406,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Ringkasan dan daftar dimuat paralel; urutan jaringan tidak menentukan
+      // kebenaran filter kepemilikan pada request Donasi.
+      final donationRequest = requests.firstWhere(
+        (uri) => uri.path == '/donasi/api/donasi/',
+      );
       expect(
-        requests.first.queryParameters['mine'],
+        donationRequest.queryParameters['mine'],
         role == 'donor' ? '1' : null,
       );
       expect(find.text('Beranda'), findsOneWidget);

@@ -1,0 +1,176 @@
+# Pola Tutorial 10: pemeriksaan CI harus lolos sebelum APK release dibuat.
+name: Android CI and Release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Satu branch memakai hasil paling baru; tag berbeda tetap mempunyai release sendiri.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  FLUTTER_VERSION: '3.47.9'
+
+jobs:
+  check:
+    name: Analyze and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+
+  build_apk:
+    name: Build signed release APK
+    needs: check
+    # PR hanya menjalankan pemeriksaan; kunci release tidak diberikan ke kode PR.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Determine app version
+        id: version
+        shell: python
+        run: |
+          import os
+          import re
+          from pathlib import Path
+
+          if os.environ['GITHUB_REF_TYPE'] == 'tag':
+              version = os.environ['GITHUB_REF_NAME'].removeprefix('v')
+          else:
+              version = re.search(r'^version:\s*(\S+)', Path('pubspec.yaml').read_text(), re.M).group(1).split('+')[0]
+          if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?', version):
+              raise SystemExit('Versi harus seperti 1.0.0; tag harus seperti v1.0.0.')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('name=' + version + '\n')
+              # Sisakan nomor kecil untuk APK uji lokal sebelum rilis CI pertama.
+              output.write('code=' + str(1000 + int(os.environ['GITHUB_RUN_NUMBER'])) + '\n')
+
+      # Secret dimasukkan sebagai environment, tidak ditempel ke kode shell/log.
+      - name: Prepare release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: python
+        run: |
+          import base64
+          import os
+          from pathlib import Path
+
+          names = [
+              'ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD',
+              'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD',
+          ]
+          missing = [name for name in names if not os.environ.get(name)]
+          if missing:
+              raise SystemExit('Tambahkan GitHub Actions Secrets: ' + ', '.join(missing))
+          for name in names[1:]:
+              if any(char in os.environ[name] for char in '\r\n\\'):
+                  raise SystemExit(name + ' harus tanpa newline/backslash untuk key.properties.')
+          Path('android/app/mbg-release.jks').write_bytes(
+              base64.b64decode(os.environ['ANDROID_KEYSTORE_BASE64'], validate=True)
+          )
+          Path('android/key.properties').write_text(
+              'storeFile=mbg-release.jks\n'
+              'storePassword=' + os.environ['ANDROID_KEYSTORE_PASSWORD'] + '\n'
+              'keyAlias=' + os.environ['ANDROID_KEY_ALIAS'] + '\n'
+              'keyPassword=' + os.environ['ANDROID_KEY_PASSWORD'] + '\n'
+          )
+
+      # Nomor build CI mulai di atas APK uji lokal dan meningkat pada run berikutnya.
+      # ApiConfig.activeUrl sudah menunjuk ke HTTPS PWS kelompok.
+      - name: Build universal APK
+        env:
+          BUILD_NAME: ${{ steps.version.outputs.name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.code }}
+        run: flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+
+      - name: Stage APK and build information
+        env:
+          APK_VERSION_NAME: ${{ steps.version.outputs.name }}
+          APK_VERSION_CODE: ${{ steps.version.outputs.code }}
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          cp build/app/outputs/flutter-apk/app-release.apk release-artifacts/MBG-Mobile.apk
+          sha256sum release-artifacts/MBG-Mobile.apk > release-artifacts/SHA256SUMS.txt
+          printf 'Commit: %s\nRef: %s\nWorkflow run: %s\nVersion: %s\nVersion code: %s\nFlutter: %s\n' \
+            "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_NUMBER" \
+            "$APK_VERSION_NAME" "$APK_VERSION_CODE" "$FLUTTER_VERSION" \
+            > release-artifacts/BUILD-INFO.txt
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mbg-android-release-${{ github.run_number }}
+          path: release-artifacts/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Remove temporary signing files
+        if: always()
+        shell: bash
+        run: rm -f android/key.properties android/app/mbg-release.jks
+
+  publish_release:
+    name: Publish tagged APK to GitHub Releases
+    needs: build_apk
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: mbg-android-release-${{ github.run_number }}
+          path: release-artifacts
+      - name: Create release for the existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            # Rerun tidak menimpa APK release yang sudah dipublikasikan.
+            echo "Release $RELEASE_TAG sudah ada. Pakai tag versi baru untuk perubahan APK."
+          else
+            gh release create "$RELEASE_TAG" release-artifacts/* \
+              --verify-tag --title "MBG Mobile $RELEASE_TAG" --generate-notes
+          fi
