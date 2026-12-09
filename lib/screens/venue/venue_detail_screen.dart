@@ -14,6 +14,7 @@ import 'venue_location.dart';
 import 'venue_map.dart';
 import 'venue_service.dart';
 import 'venue_widgets.dart';
+import 'venue_theme.dart';
 
 class VenueDetailScreen extends StatefulWidget {
   const VenueDetailScreen({
@@ -113,7 +114,10 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      VenueFontScope(child: _buildWithFont(context));
+
+  Widget _buildWithFont(BuildContext context) {
     final user = widget.user;
     final distanceKm = haversineKm(
       user?.latitude ?? kCampusLat,

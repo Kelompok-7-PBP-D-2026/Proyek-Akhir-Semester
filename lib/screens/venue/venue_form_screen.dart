@@ -16,6 +16,7 @@ import 'venue_geo.dart';
 import 'venue_map.dart';
 import 'venue_service.dart';
 import 'venue_widgets.dart';
+import 'venue_theme.dart';
 
 class VenueFormScreen extends StatefulWidget {
   const VenueFormScreen({super.key, this.venue, this.service});
@@ -212,7 +213,10 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      VenueFontScope(child: _buildWithFont(context));
+
+  Widget _buildWithFont(BuildContext context) {
     final venue = widget.venue;
     return Scaffold(
       backgroundColor: VenueColors.page,
@@ -265,7 +269,7 @@ class _VenueFormScreenState extends State<VenueFormScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            VenueHeading(
+            VenueTitle(
               eyebrow: 'Venue',
               title: _isEdit ? 'Edit venue' : 'Tambah venue',
             ),
