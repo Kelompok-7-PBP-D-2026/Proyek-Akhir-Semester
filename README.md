@@ -70,6 +70,10 @@ Pratinjau landing mobile dari hasil render widget Flutter:
 
 <img src="docs/images/landing-mobile.png" alt="Landing MBG Mobile dengan tombol Daftar dan Masuk" width="280">
 
+## Video Promosi
+
+[Tonton video promosi MBG](https://drive.google.com/file/d/1IRN4MZ1mcbl6pT2iEbS3uS7bOh3525Ux/view?usp=sharing)
+
 ## Tautan APK
 
 **[Unduh APK MBG Mobile v1.0.0](https://github.com/Kelompok-7-PBP-D-2026/Proyek-Akhir-Semester/releases/download/v1.0.0/MBG-Mobile.apk)**
