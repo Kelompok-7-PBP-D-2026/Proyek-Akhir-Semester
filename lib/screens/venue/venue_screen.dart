@@ -20,6 +20,7 @@ import 'venue_map.dart';
 import 'venue_permissions.dart';
 import 'venue_service.dart';
 import 'venue_widgets.dart';
+import 'venue_theme.dart';
 
 enum _VenueView { peta, daftar }
 
@@ -174,7 +175,10 @@ class _VenueScreenState extends State<VenueScreen> {
       _user != null ? 'dari lokasimu' : 'dari pusat kampus';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      VenueFontScope(child: _buildWithFont(context));
+
+  Widget _buildWithFont(BuildContext context) {
     return AnimatedBuilder(
       animation: _session,
       builder: (context, _) {
@@ -225,7 +229,7 @@ class _VenueScreenState extends State<VenueScreen> {
         children: [
           _VenueTopBar(name: _displayName),
           const SizedBox(height: 16),
-          const VenueHeading(
+          const VenueTitle(
             eyebrow: 'Venue dan lokasi',
             title: 'Titik pengambilan',
           ),
