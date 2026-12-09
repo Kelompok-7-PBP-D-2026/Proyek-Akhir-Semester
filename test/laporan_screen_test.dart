@@ -227,4 +227,247 @@ void main() {
       expect(requests.last.headers['cookie'], contains('sessionid=test'));
     },
   );
+
+  testWidgets('search and status filter pass q and status query parameters', (
+    tester,
+  ) async {
+    final requests = <Uri>[];
+    final session = sessionFor((request) async {
+      requests.add(request.url);
+      if (request.url.queryParameters['status'] == 'draf') {
+        return jsonResponse(page([report(id: 9, portions: null)]));
+      }
+      return jsonResponse(page([report()]));
+    });
+    await tester.pumpWidget(MaterialApp(home: LaporanScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Desember');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(requests.last.queryParameters['q'], 'Desember');
+
+    await tester.tap(find.text('Draf'));
+    await tester.pumpAndSettle();
+    expect(requests.last.queryParameters['q'], 'Desember');
+    expect(requests.last.queryParameters['status'], 'draf');
+    expect(find.text('Dampak Desember 9'), findsOneWidget);
+  });
+
+  testWidgets('create report supports preview and posts new report', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    var created = false;
+    final session = sessionFor((request) async {
+      requests.add(request);
+      if (request.url.path == '/laporan/api/laporan/pratinjau/') {
+        return jsonResponse({
+          'total_porsi': 450,
+          'jumlah_donor': 3,
+          'jumlah_penerima': 18,
+          'jumlah_klaim': 12,
+        });
+      }
+      if (request.method == 'POST' && request.url.path == '/laporan/api/laporan/') {
+        created = true;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        return jsonResponse({
+          ...report(id: 11, portions: 450),
+          'judul': body['judul'],
+          'catatan': body['catatan'],
+        }, 201);
+      }
+      return jsonResponse(
+        page(created ? [{...report(id: 11, portions: 450), 'judul': 'Laporan Baru'}] : [report()]),
+      );
+    });
+
+    await tester.pumpWidget(MaterialApp(home: LaporanScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Buat laporan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Buat Laporan'), findsOneWidget);
+
+    await tester.tap(find.text('Pratinjau dampak'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pratinjau agregasi klaim'), findsOneWidget);
+    expect(find.text('450'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Laporan Baru');
+    await tester.enterText(fields.at(1), 'Catatan uji');
+
+    final submitButton = find.text('Buat & hitung laporan');
+    await tester.scrollUntilVisible(
+      submitButton,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(submitButton);
+    await tester.pumpAndSettle();
+
+    final postReq = requests.firstWhere((r) => r.method == 'POST');
+    final sentBody = jsonDecode(postReq.body) as Map<String, dynamic>;
+    expect(sentBody['judul'], 'Laporan Baru');
+    expect(sentBody['catatan'], 'Catatan uji');
+    expect(find.text('Laporan Dampak'), findsOneWidget);
+    expect(find.text('Laporan Baru'), findsOneWidget);
+  });
+
+  testWidgets('edit report sends PATCH and updates detail view', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    var edited = false;
+    final session = sessionFor((request) async {
+      requests.add(request);
+      if (request.method == 'PATCH' && request.url.path == '/laporan/api/laporan/7/') {
+        edited = true;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        return jsonResponse({
+          ...report(),
+          'judul': body['judul'],
+          'catatan': body['catatan'],
+        });
+      }
+      if (request.url.path == '/laporan/api/laporan/7/') {
+        return jsonResponse(report());
+      }
+      return jsonResponse(
+        page([
+          edited ? {...report(), 'judul': 'Laporan Diubah'} : report(),
+        ]),
+      );
+    });
+
+    await tester.pumpWidget(MaterialApp(home: LaporanScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Dampak Desember 7'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Laporan'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Laporan Diubah');
+    await tester.enterText(fields.at(1), 'Catatan baru');
+
+    final saveButton = find.text('Simpan perubahan');
+    await tester.scrollUntilVisible(
+      saveButton,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(requests.any((r) => r.method == 'PATCH'), isTrue);
+    expect(find.text('Laporan Diubah'), findsOneWidget);
+    expect(find.text('Catatan baru'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Laporan Diubah'), findsOneWidget);
+  });
+
+  testWidgets(
+    'recalculate updates metrics and surfaces 503 message on failure',
+    (tester) async {
+      var failRecalc = true;
+      final session = sessionFor((request) async {
+        if (request.method == 'POST' &&
+            request.url.path == '/laporan/api/laporan/7/hitung-ulang/') {
+          if (failRecalc) {
+            return jsonResponse({
+              'detail': 'Perhitungan belum berhasil. Hasil sebelumnya tetap tersimpan.',
+            }, 503);
+          }
+          return jsonResponse(report(portions: 2500));
+        }
+        if (request.url.path == '/laporan/api/laporan/7/') {
+          return jsonResponse(report());
+        }
+        return jsonResponse(page([report()]));
+      });
+
+      await tester.pumpWidget(MaterialApp(home: LaporanScreen(session: session)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dampak Desember 7'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Hitung ulang'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Perhitungan belum berhasil. Hasil sebelumnya tetap tersimpan.'),
+        findsOneWidget,
+      );
+
+      failRecalc = false;
+      await tester.tap(find.text('Hitung ulang'));
+      await tester.pumpAndSettle();
+      expect(find.text('2.500'), findsOneWidget);
+    },
+  );
+
+  testWidgets('delete report confirms and returns to refreshed list', (
+    tester,
+  ) async {
+    var deleted = false;
+    final session = sessionFor((request) async {
+      if (request.method == 'DELETE' && request.url.path == '/laporan/api/laporan/7/') {
+        deleted = true;
+        return http.Response('', 204);
+      }
+      if (request.url.path == '/laporan/api/laporan/7/') {
+        return jsonResponse(report());
+      }
+      return jsonResponse(page(deleted ? [] : [report()]));
+    });
+
+    await tester.pumpWidget(MaterialApp(home: LaporanScreen(session: session)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dampak Desember 7'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus laporan?'), findsOneWidget);
+
+    await tester.tap(find.text('Hapus').last);
+    await tester.pumpAndSettle();
+
+    expect(deleted, isTrue);
+    expect(find.text('Laporan Dampak'), findsOneWidget);
+    expect(find.text('Belum ada laporan.'), findsOneWidget);
+  });
+
+  test('pesanLaporan parses Django 400 validation errors and 503 detail', () {
+    final err400 = AuthException(
+      400,
+      jsonEncode({
+        'errors': {
+          'periode_selesai': [
+            {
+              'message': 'Tanggal akhir tidak boleh sebelum tanggal mulai.',
+              'code': '',
+            },
+          ],
+        },
+      }),
+    );
+    expect(
+      pesanLaporan(err400),
+      'Tanggal akhir tidak boleh sebelum tanggal mulai.',
+    );
+
+    final err503 = AuthException(
+      503,
+      jsonEncode({'detail': 'Data klaim belum dapat dihitung.'}),
+    );
+    expect(pesanLaporan(err503), 'Data klaim belum dapat dihitung.');
+  });
 }

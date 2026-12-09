@@ -10,17 +10,25 @@ class LaporanFrame extends StatelessWidget {
     super.key,
     required this.title,
     required this.child,
-    required this.onRefresh,
+    this.onRefresh,
+    this.actions,
+    this.floatingActionButton,
   });
   final String title;
   final Widget child;
-  final VoidCallback onRefresh;
+  final VoidCallback? onRefresh;
+  final List<Widget>? actions;
+  final Widget? floatingActionButton;
 
   @override
   Widget build(BuildContext context) => Theme(
     data: Theme.of(context).copyWith(
-      textTheme: Theme.of(context).textTheme
-          .apply(fontFamily: 'DonationPoppins'),
+      textTheme: Theme.of(
+        context,
+      ).textTheme.apply(fontFamily: 'DonationPoppins'),
+      colorScheme: Theme.of(
+        context,
+      ).colorScheme.copyWith(primary: laporanHijau),
     ),
     child: Scaffold(
       backgroundColor: laporanKrem,
@@ -29,13 +37,16 @@ class LaporanFrame extends StatelessWidget {
         backgroundColor: laporanKrem,
         foregroundColor: laporanHijau,
         actions: [
-          IconButton(
-            tooltip: 'Muat ulang laporan',
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh),
-          ),
+          ...?actions,
+          if (onRefresh != null)
+            IconButton(
+              tooltip: 'Muat ulang laporan',
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh),
+            ),
         ],
       ),
+      floatingActionButton: floatingActionButton,
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -47,6 +58,61 @@ class LaporanFrame extends StatelessWidget {
       ),
     ),
   );
+}
+
+class LaporanMetricsCard extends StatelessWidget {
+  const LaporanMetricsCard({
+    super.key,
+    required this.totalPorsi,
+    required this.jumlahDonor,
+    required this.jumlahPenerima,
+    required this.jumlahKlaim,
+  });
+
+  final int? totalPorsi;
+  final int? jumlahDonor;
+  final int? jumlahPenerima;
+  final int? jumlahKlaim;
+
+  @override
+  Widget build(BuildContext context) {
+    final metrics = {
+      'Porsi tersalurkan': totalPorsi,
+      'Donor terlibat': jumlahDonor,
+      'Penerima terlibat': jumlahPenerima,
+      'Klaim diambil': jumlahKlaim,
+    };
+    return Card(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final metric in metrics.entries)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    Text(metric.key),
+                    Text(
+                      angkaLaporan(metric.value),
+                      style: const TextStyle(
+                        color: laporanHijau,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class LaporanError extends StatelessWidget {
