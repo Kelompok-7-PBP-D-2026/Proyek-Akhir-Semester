@@ -391,29 +391,24 @@ class _DeleteSheet extends StatelessWidget {
   final int activeDonations;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      VenueFontScope(child: _sheet(context));
+
+  Widget _sheet(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 68,
-            height: 68,
-            decoration: const BoxDecoration(
-              color: VenueColors.sunshine,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.delete_outline,
-              size: 34,
-              color: VenueColors.forest,
-            ),
+          Image.asset(
+            'assets/donasi/delete_illustration.png',
+            height: 112,
           ),
           const SizedBox(height: 12),
           const Text(
             'Hapus venue ini?',
             style: TextStyle(
+              fontFamily: 'DonationFredoka',
               color: VenueColors.forest,
               fontSize: 22,
               fontWeight: FontWeight.w800,
