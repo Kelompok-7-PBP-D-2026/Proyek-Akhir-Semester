@@ -158,6 +158,17 @@ class _VenueScreenState extends State<VenueScreen> {
       venue.longitude,
     );
   }
+    // nama buat inisial avatar, sama kayak logika di beranda
+  String get _displayName {
+    final user = _session.user;
+    final profile = user?['profile'];
+    final isDonor = user?['role'] == 'donor';
+    final name = profile is Map
+        ? (isDonor ? profile['nama_unit'] : profile['nama_lengkap'])
+        : null;
+    final text = name?.toString().trim() ?? '';
+    return text.isNotEmpty ? text : (user?['username']?.toString() ?? '');
+  }
 
   String get _originLabel =>
       _user != null ? 'dari lokasimu' : 'dari pusat kampus';
@@ -212,13 +223,35 @@ class _VenueScreenState extends State<VenueScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
+          _VenueTopBar(name: _displayName),
+          const SizedBox(height: 16),
           const VenueHeading(
             eyebrow: 'Venue dan lokasi',
             title: 'Titik pengambilan',
           ),
           const SizedBox(height: 16),
           if (filtered.isNotEmpty) ...[
-            SegmentedButton<_VenueView>(
+                        SegmentedButton<_VenueView>(
+              showSelectedIcon: false,
+              style: ButtonStyle(
+                backgroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? VenueColors.forest
+                      : Colors.white,
+                ),
+                foregroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? Colors.white
+                      : VenueColors.forest,
+                ),
+                textStyle: const WidgetStatePropertyAll(
+                  TextStyle(fontWeight: FontWeight.w700),
+                ),
+                side: const WidgetStatePropertyAll(
+                  BorderSide(color: VenueColors.border),
+                ),
+                shape: const WidgetStatePropertyAll(StadiumBorder()),
+              ),
               segments: const [
                 ButtonSegment(
                   value: _VenueView.peta,
@@ -543,6 +576,85 @@ class _ErrorState extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Baris atas halaman: logo MBG, lonceng, dan avatar (seragam dengan beranda).
+class _VenueTopBar extends StatelessWidget {
+  const _VenueTopBar({required this.name});
+
+  final String name;
+
+  String get _initials {
+    final words = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return '?';
+    if (words.length == 1) {
+      final w = words.first;
+      return (w.length >= 2 ? w.substring(0, 2) : w).toUpperCase();
+    }
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Image.asset('assets/donasi/logo.png', width: 44, height: 44),
+        const SizedBox(width: 8),
+        const Text(
+          'MBG',
+          style: TextStyle(
+            fontFamily: 'DonationFredoka',
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            color: VenueColors.forest,
+          ),
+        ),
+        const Spacer(),
+        InkWell(
+          onTap: () => showVenueSnackBar(context, 'Belum ada notifikasi.'),
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: VenueColors.border),
+            ),
+            child: const Icon(
+              Icons.notifications_none,
+              size: 20,
+              color: VenueColors.forest,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: VenueColors.sunshine,
+            border: Border.all(color: VenueColors.forest, width: 2),
+          ),
+          child: Text(
+            _initials,
+            style: const TextStyle(
+              fontFamily: 'DonationFredoka',
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: VenueColors.forest,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
