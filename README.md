@@ -5,6 +5,8 @@ untuk program Makan Bergizi Gratis yang dibangun di Proyek Tengah Semester. Apli
 ini mengambil dan mengirim data melalui web service Django REST Framework yang
 dibangun di situs web Django PTS, dan data tetap tersimpan di situs web tersebut.
 
+![MBG Mobile](assets/Thumbnail.png)
+
 ## Anggota Kelompok
 
 | Nama | NPM |
