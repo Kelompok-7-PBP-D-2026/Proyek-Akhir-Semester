@@ -178,31 +178,89 @@ void main() {
       );
     });
 
-    test('searchAddress memakai User-Agent dan melewati hasil rusak', () async {
+    test('searchAddress memanggil proksi Django dan membaca hasil', () async {
       final client = MockClient((request) async {
-        expect(request.url.host, 'nominatim.openstreetmap.org');
-        expect(request.headers['User-Agent'], startsWith('MBG-Mobile'));
+        expect(request.method, 'GET');
+        expect(request.url.host, 'example.test');
+        expect(request.url.path, '/venue/api/cari-alamat/');
+        expect(request.url.queryParameters['q'], 'gedung a');
+        expect(request.headers['X-CSRFToken'], 'token');
         return http.Response(
-          jsonEncode([
-            {
-              'name': 'Gedung A',
-              'display_name':
-                  'Gedung A, Fasilkom UI, Kampus UI Depok, Beji, Depok',
-              'lat': '-6.3641',
-              'lon': '106.8272',
-            },
-            {'name': 'Rusak', 'display_name': 'x', 'lat': 'abc', 'lon': '1'},
-          ]),
+          jsonEncode({
+            'hasil': [
+              {
+                'judul': 'Gedung A',
+                'subjudul': 'Fasilkom UI, Kampus UI Depok, Beji',
+                'alamat': 'Gedung A, Fasilkom UI, Kampus UI Depok, Beji, Depok',
+                'lat': -6.3641,
+                'lng': 106.8272,
+              },
+              {'judul': 'Rusak', 'subjudul': 'x', 'lat': 'abc', 'lng': 1},
+            ],
+          }),
           200,
           headers: _json,
         );
       });
 
-      final results = await _service(client).searchAddress('gedung a');
+      final results = await _service(
+        client,
+        headers: () => {'X-CSRFToken': 'token'},
+      ).searchAddress('gedung a');
 
-      expect(results, hasLength(1));
+      expect(results, hasLength(1), reason: 'hasil dengan koordinat rusak dilewati');
       expect(results.single.title, 'Gedung A');
       expect(results.single.subtitle, 'Fasilkom UI, Kampus UI Depok, Beji');
+      expect(results.single.latitude, -6.3641);
+      expect(results.single.longitude, 106.8272);
+    });
+
+    test('searchAddress tidak memanggil Nominatim langsung', () async {
+      final hosts = <String>[];
+      final client = MockClient((request) async {
+        hosts.add(request.url.host);
+        return http.Response('{"hasil":[]}', 200, headers: _json);
+      });
+
+      expect(await _service(client).searchAddress('gedung a'), isEmpty);
+      expect(hosts, ['example.test']);
+    });
+
+    test('searchAddress: 401 dan 403 menjadi VenueAuthException', () {
+      final client = MockClient(
+        (_) async => http.Response('{"message":"x"}', 403),
+      );
+
+      expect(
+        _service(client).searchAddress('gedung a'),
+        throwsA(isA<VenueAuthException>()),
+      );
+    });
+
+    test('searchAddress: respons tanpa kunci hasil melempar FormatException', () {
+      final client = MockClient(
+        (_) async => http.Response('[]', 200, headers: _json),
+      );
+
+      expect(
+        _service(client).searchAddress('gedung a'),
+        throwsFormatException,
+      );
+    });
+
+    test('searchAddress: HTTP lain menjadi VenueRequestException', () {
+      final client = MockClient((_) async => http.Response('', 502));
+
+      expect(
+        _service(client).searchAddress('gedung a'),
+        throwsA(
+          isA<VenueRequestException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            502,
+          ),
+        ),
+      );
     });
 
     test('describeVenueError ramah pengguna', () {

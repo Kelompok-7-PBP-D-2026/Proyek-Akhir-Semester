@@ -115,7 +115,7 @@ void main() {
   });
 
   test(
-    'venue writes carry session but address search does not leak it',
+    'venue writes and the address search proxy carry the session',
     () async {
       final seen = <http.Request>[];
       final session = AuthSession(
@@ -139,8 +139,8 @@ void main() {
           if (request.url.path == '/api/auth/me/') {
             return http.Response('{}', 200);
           }
-          if (request.url.host == 'nominatim.openstreetmap.org') {
-            return http.Response('[]', 200);
+          if (request.url.path == '/venue/api/cari-alamat/') {
+            return http.Response('{"hasil":[]}', 200);
           }
           if (request.method == 'DELETE') return http.Response('', 204);
           return http.Response(
@@ -170,8 +170,13 @@ void main() {
         expect(request.headers['cookie'], contains('sessionid=abc'));
         expect(request.headers['x-csrftoken'], 'token');
       }
-      expect(seen.last.headers['cookie'], isNull);
-      expect(seen.last.headers['x-csrftoken'], isNull);
+      // Pencarian alamat lewat proksi Django (satu origin), bukan Nominatim.
+      expect(seen.last.url.path, '/venue/api/cari-alamat/');
+      expect(seen.last.url.queryParameters['q'], 'kampus');
+      expect(
+        seen.where((r) => r.url.host == 'nominatim.openstreetmap.org'),
+        isEmpty,
+      );
     },
   );
 }
