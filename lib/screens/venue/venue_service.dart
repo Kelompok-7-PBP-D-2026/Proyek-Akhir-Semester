@@ -85,9 +85,6 @@ class VenueService {
   /// Header tambahan untuk request tulis (misalnya Cookie dan X-CSRFToken).
   final Map<String, String> Function()? headersProvider;
 
-  static const String _userAgent =
-      'MBG-Mobile/1.0 (Proyek Akhir Semester Kelompok 7 PBP D 2026)';
-
   Uri _detailUri(int id) {
     final base = _endpoint.toString();
     return Uri.parse(base.endsWith('/') ? '$base$id/' : '$base/$id/');
@@ -178,55 +175,47 @@ class VenueService {
     return 'Data venue ditolak server. Periksa isian formulir.';
   }
 
-  /// Pencarian alamat lewat Nominatim (OpenStreetMap), dibatasi di sekitar kampus UI.
+  /// Pencarian alamat lewat proksi Django (/venue/api/cari-alamat/).
+  /// Dulu manggil Nominatim langsung dari browser dan diblokir, sekarang
+  /// lewat backend yang sudah nyiapin User-Agent dan cache-nya.
   Future<List<AddressResult>> searchAddress(String query) async {
-    final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
-      'q': query,
-      'format': 'jsonv2',
-      'limit': '5',
-      'countrycodes': 'id',
-      'viewbox': '106.78,-6.32,106.87,-6.42',
-    });
+    final uri = _endpoint.replace(
+      path: '/venue/api/cari-alamat/',
+      queryParameters: {'q': query},
+    );
     final response = await _client.get(
       uri,
-      headers: const {
+      headers: {
         'Accept': 'application/json',
-        'Accept-Language': 'id',
-        'User-Agent': _userAgent,
+        // cookie sesi ikut dikirim sama kayak request tulis
+        ...?headersProvider?.call(),
       },
     );
+    // 401 = belum login, 403 = bukan admin/donor
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw VenueAuthException(response.statusCode);
+    }
     if (response.statusCode != 200) {
       throw VenueRequestException(response.statusCode);
     }
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded is! List) {
+    if (decoded is! Map<String, dynamic> || decoded['hasil'] is! List) {
       throw const FormatException(
         'Format respons pencarian alamat tidak dikenali.',
       );
     }
     final results = <AddressResult>[];
-    for (final item in decoded.whereType<Map<String, dynamic>>()) {
+    for (final item
+        in (decoded['hasil'] as List).whereType<Map<String, dynamic>>()) {
       final lat = double.tryParse(item['lat']?.toString() ?? '');
-      final lon = double.tryParse(item['lon']?.toString() ?? '');
-      if (lat == null || lon == null) continue;
-      final segments = (item['display_name']?.toString() ?? '')
-          .split(',')
-          .map((s) => s.trim())
-          .where((s) => s.isNotEmpty)
-          .toList();
-      final name = item['name']?.toString() ?? '';
-      final title = name.isNotEmpty
-          ? name
-          : (segments.isNotEmpty ? segments.first : 'Tanpa nama');
-      final rest = segments.isNotEmpty && segments.first == title
-          ? segments.skip(1)
-          : segments;
+      final lng = double.tryParse(item['lng']?.toString() ?? '');
+      if (lat == null || lng == null) continue;
       results.add(
         AddressResult(
-          title: title,
-          subtitle: rest.take(3).join(', '),
+          title: item['judul']?.toString() ?? 'Tanpa nama',
+          subtitle: item['subjudul']?.toString() ?? '',
           latitude: lat,
-          longitude: lon,
+          longitude: lng,
         ),
       );
     }
