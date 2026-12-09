@@ -110,6 +110,13 @@ class LaporanService {
     return PratinjauLaporan.fromJson(_decodeMap(response.bodyBytes));
   }
 
+  Future<PratinjauLaporan> ringkasan() async {
+    final response = await session
+        .send('GET', '${path}ringkasan/')
+        .timeout(_timeout);
+    return PratinjauLaporan.fromJson(_decodeMap(response.bodyBytes));
+  }
+
   Future<Laporan> buat({
     String judul = '',
     required DateTime periodeMulai,

@@ -18,8 +18,18 @@ import '../donasi/donation_service.dart';
 import '../klaim/claim_service.dart';
 import '../klaim/klaim.dart';
 import '../klaim/klaim_form_screen.dart';
+import '../laporan/laporan.dart';
 import '../venue/venue_form_screen.dart';
 import '../venue/venue_service.dart';
+
+Future<PratinjauLaporan?> _fetchImpactSummary(AuthSession session) async {
+  await Future<void>.value();
+  try {
+    return await LaporanService(session).ringkasan();
+  } catch (_) {
+    return null;
+  }
+}
 
 const _green = Color(0xff19532b);
 const _cream = Color(0xfffbf6e8);
@@ -132,6 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<_ClaimSummary?> claimSummary;
   late Future<ClaimStats?> donorStats;
   late Future<int?> deliveredPortions;
+  late Future<PratinjauLaporan?> impactSummary;
 
   @override
   void initState() {
@@ -147,6 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
     donorStats = isDonor ? _loadDonorStats() : Future.value(null);
     deliveredPortions = isDonor ? _loadDeliveredPortions() : Future.value(null);
     claimSummary = _loadClaimSummary();
+    impactSummary = _fetchImpactSummary(widget.session);
   }
 
   // Baca statistik Klaim donor. null berarti data belum dapat dipastikan, bukan 0.
@@ -379,7 +391,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   _HowItWorks(donor: donor),
                   if (!donor) const _MarqueeStrip(),
-                  const _ImpactSection(),
+                  _ImpactSection(
+                    session: widget.session,
+                    impactSummary: impactSummary,
+                  ),
                 ],
               ),
             ),
@@ -1120,12 +1135,36 @@ class _StatCard extends StatelessWidget {
   );
 }
 
-class _ImpactSection extends StatelessWidget {
-  const _ImpactSection({this.inset = 20});
+class _ImpactSection extends StatefulWidget {
+  const _ImpactSection({
+    required this.session,
+    this.impactSummary,
+    this.inset = 20,
+  });
+  final AuthSession session;
+  final Future<PratinjauLaporan?>? impactSummary;
   final double inset;
+
+  @override
+  State<_ImpactSection> createState() => _ImpactSectionState();
+}
+
+class _ImpactSectionState extends State<_ImpactSection> {
+  late Future<PratinjauLaporan?> _summaryFuture =
+      widget.impactSummary ?? _fetchImpactSummary(widget.session);
+
+  @override
+  void didUpdateWidget(covariant _ImpactSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.impactSummary != oldWidget.impactSummary &&
+        widget.impactSummary != null) {
+      _summaryFuture = widget.impactSummary!;
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(inset, 26, inset, 30),
+    padding: EdgeInsets.fromLTRB(widget.inset, 26, widget.inset, 30),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1158,38 +1197,55 @@ class _ImpactSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        const IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _StatCard(
-                  value: '—',
-                  label: 'porsi tersalurkan semester ini',
-                  color: _green,
-                  valueColor: _yellow,
-                  labelColor: Color(0xfff3e8cc),
-                  centered: true,
+        FutureBuilder<PratinjauLaporan?>(
+          future: _summaryFuture,
+          builder: (_, snapshot) {
+            final summary = snapshot.data;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          value: summary == null
+                              ? '—'
+                              : angkaLaporan(summary.totalPorsi),
+                          label: 'porsi tersalurkan semester ini',
+                          color: _green,
+                          valueColor: _yellow,
+                          labelColor: const Color(0xfff3e8cc),
+                          centered: true,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _StatCard(
+                          value: summary == null
+                              ? '—'
+                              : angkaLaporan(summary.jumlahDonor),
+                          label: 'pihak acara ikut berdonasi',
+                          color: _yellow,
+                          valueColor: _green,
+                          labelColor: _green,
+                          centered: true,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              SizedBox(width: 10),
-              Expanded(
-                child: _StatCard(
-                  value: '—',
-                  label: 'pihak acara ikut berdonasi',
-                  color: _yellow,
-                  valueColor: _green,
-                  labelColor: _green,
-                  centered: true,
+                const SizedBox(height: 8),
+                Text(
+                  summary == null
+                      ? 'Data dampak belum tersedia.'
+                      : 'Data dampak tahun berjalan dari klaim yang sudah diambil.',
+                  style: const TextStyle(fontSize: 11, color: Color(0xff4a5d4f)),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Data dampak belum tersedia.',
-          style: TextStyle(fontSize: 11, color: Color(0xff4a5d4f)),
+              ],
+            );
+          },
         ),
       ],
     ),
@@ -1432,7 +1488,7 @@ class AdminHomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const _ImpactSection(inset: 0),
+              _ImpactSection(session: session, inset: 0),
             ],
           ),
         ),
@@ -1775,8 +1831,11 @@ class _AdminStats extends StatefulWidget {
 
 class _AdminStatsState extends State<_AdminStats> {
   late final Future<int?> venueCount = _loadVenueCount();
-  // Admin membaca jumlah Venue dari respons endpoint bersama. Statistik lain
-  // yang belum punya sumber API ditampilkan sebagai tanda belum tersedia.
+  late final Future<PratinjauLaporan?> impactSummary = _fetchImpactSummary(
+    widget.session,
+  );
+  // Admin membaca jumlah Venue dari endpoint venue serta total porsi dan donor
+  // aktif dari endpoint ringkasan laporan agar tidak terjadi hitungan ganda.
   Future<int?> _loadVenueCount() async {
     try {
       final response = await widget.session.send('GET', ApiConfig.venue.path);
@@ -1790,44 +1849,50 @@ class _AdminStatsState extends State<_AdminStats> {
   }
 
   @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Expanded(
-          child: _StatCard(
-            value: '—',
-            label: 'porsi',
-            color: _green,
-            valueColor: _yellow,
-            labelColor: Color(0xfff3e8cc),
-          ),
-        ),
-        const SizedBox(width: 10),
-        const Expanded(
-          child: _StatCard(
-            value: '—',
-            label: 'donor aktif',
-            color: _yellow,
-            valueColor: _green,
-            labelColor: _green,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: FutureBuilder<int?>(
-            future: venueCount,
-            builder: (_, snapshot) => _StatCard(
-              value: snapshot.data?.toString() ?? '—',
-              label: 'venue',
-              color: Colors.white,
-              valueColor: _green,
-              labelColor: const Color(0xff4a5d4f),
-              outlined: true,
+  Widget build(BuildContext context) => FutureBuilder<PratinjauLaporan?>(
+    future: impactSummary,
+    builder: (_, impactSnapshot) {
+      final summary = impactSnapshot.data;
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _StatCard(
+                value: summary == null ? '—' : angkaLaporan(summary.totalPorsi),
+                label: 'porsi',
+                color: _green,
+                valueColor: _yellow,
+                labelColor: const Color(0xfff3e8cc),
+              ),
             ),
-          ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _StatCard(
+                value: summary == null ? '—' : angkaLaporan(summary.jumlahDonor),
+                label: 'donor aktif',
+                color: _yellow,
+                valueColor: _green,
+                labelColor: _green,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FutureBuilder<int?>(
+                future: venueCount,
+                builder: (_, snapshot) => _StatCard(
+                  value: snapshot.data?.toString() ?? '—',
+                  label: 'venue',
+                  color: Colors.white,
+                  valueColor: _green,
+                  labelColor: const Color(0xff4a5d4f),
+                  outlined: true,
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
+      );
+    },
   );
 }
