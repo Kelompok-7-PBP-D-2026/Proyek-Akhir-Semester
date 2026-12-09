@@ -228,7 +228,7 @@ direview anggota lain sebelum merge.
 
 ## AI Disclosure
 
-Pengembangan proyek ini memanfaatkan bantuan AI, termasuk **OpenAI Codex**, untuk
+Pengembangan proyek ini memanfaatkan bantuan AI, untuk
 membantu memahami kebutuhan, menyusun dan merevisi kode, menelusuri error,
 menyiapkan pengujian, serta menulis dokumentasi. Tingkat pemanfaatannya dapat
 berbeda antaranggota; pernyataan ini tidak berarti setiap anggota menggunakan
