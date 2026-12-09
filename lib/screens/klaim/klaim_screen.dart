@@ -9,10 +9,13 @@ import 'klaim_saya_screen.dart';
 import 'klaim_ui.dart';
 
 class KlaimScreen extends StatefulWidget {
-  const KlaimScreen({super.key, this.service});
+  const KlaimScreen({super.key, this.service, this.onFindFood});
 
   /// Untuk pengujian; bawaannya memakai [claimService] bersama.
   final ClaimService? service;
+
+  /// Pindah ke tab Makanan (tombol "Cari Makanan" di Klaim Saya).
+  final VoidCallback? onFindFood;
 
   @override
   State<KlaimScreen> createState() => _KlaimScreenState();
@@ -61,7 +64,10 @@ class _KlaimScreenState extends State<KlaimScreen> {
           case 'donor':
             return KlaimMasukScreen(service: widget.service);
           case 'penerima':
-            return KlaimSayaScreen(service: widget.service);
+            return KlaimSayaScreen(
+              service: widget.service,
+              onFindFood: widget.onFindFood,
+            );
           default:
             return _Notice(
               icon: Icons.person_outline,

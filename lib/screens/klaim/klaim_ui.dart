@@ -6,6 +6,12 @@ library;
 
 import 'package:flutter/material.dart';
 
+// Path aset: samakan dengan yang terdaftar di pubspec.yaml (bagian assets:).
+const kKlaimLogoAsset = 'assets/donasi/logo.png';
+const kKlaimMascotAsset =
+    'assets/donasi/delete_illustration.png'; // maskot di sheet konfirmasi
+const kKlaimEmptyAsset = 'assets/donasi/empty.png'; // maskot "Belum ada klaim"
+
 class KlaimColors {
   KlaimColors._();
 
@@ -51,6 +57,16 @@ class KlaimText {
     color: KlaimColors.green,
   );
 
+  /// Judul halaman (KLAIM SAYA, KLAIM MASUK, KLAIM MAKANAN) · Poppins Bold 30/32.
+  static TextStyle get pageTitle => const TextStyle(
+    fontFamily: _poppins,
+    fontSize: 24,
+    height: 1.05,
+    fontWeight: FontWeight.w900,
+    letterSpacing: 0,
+    color: KlaimColors.green,
+  );
+
   /// Display S · Fredoka Medium 20/22
   static TextStyle get displayS => const TextStyle(
     fontFamily: _fredoka,
@@ -90,6 +106,11 @@ class KlaimText {
     letterSpacing: 12 * 0.12,
     color: KlaimColors.green,
   );
+
+  /// Eyebrow di header halaman (RIWAYAT, DONOR, CARI MAKANAN › KLAIM):
+  /// di Figma berwarna oranye, bukan hijau.
+  static TextStyle get eyebrowAccent =>
+      eyebrow.copyWith(color: KlaimColors.orange);
 
   /// Button · Poppins Bold 15
   static TextStyle get button => const TextStyle(
@@ -238,6 +259,98 @@ class KlaimStatusPill extends StatelessWidget {
   }
 }
 
+// ---- header merek (logo, lonceng, avatar) --------------------------------
+
+/// Baris atas halaman tab: logo MBG, lonceng, dan avatar, seperti di Figma.
+/// Bila modul lain sudah punya header yang sama, pakai itu dan hapus ini.
+class KlaimBrandBar extends StatelessWidget {
+  const KlaimBrandBar({
+    super.key,
+    this.showBack = false,
+    this.initials = '',
+    this.onBell,
+    this.onAvatar,
+  });
+
+  /// Tampilkan tombol kembali (dipakai saat halaman dibuka sebagai rute baru).
+  final bool showBack;
+  final String initials;
+  final VoidCallback? onBell;
+  final VoidCallback? onAvatar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Row(
+        children: [
+          if (showBack) ...[
+            _circle(
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const Icon(
+                Icons.chevron_left,
+                color: KlaimColors.green,
+                size: 26,
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Image.asset(
+            kKlaimLogoAsset,
+            height: 36,
+            errorBuilder: (_, _, _) => const Icon(
+              Icons.restaurant_menu,
+              color: KlaimColors.green,
+              size: 32,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text('MBG', style: KlaimText.displayS),
+          const Spacer(),
+          _circle(
+            onTap: onBell,
+            child: const Icon(
+              Icons.notifications_none,
+              color: KlaimColors.green,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 10),
+          _circle(
+            onTap: onAvatar,
+            fill: KlaimColors.yellow,
+            border: KlaimColors.green,
+            child: initials.isEmpty
+                ? const Icon(
+                    Icons.person_outline,
+                    color: KlaimColors.green,
+                    size: 22,
+                  )
+                : Text(initials, style: KlaimText.caption),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _circle({
+    required Widget child,
+    VoidCallback? onTap,
+    Color fill = Colors.white,
+    Color border = KlaimColors.border,
+  }) {
+    return Material(
+      color: fill,
+      shape: CircleBorder(side: BorderSide(color: border, width: 2)),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 40, height: 40, child: Center(child: child)),
+      ),
+    );
+  }
+}
+
 // ---- chip filter dan sheet konfirmasi ----------------------------------
 
 class KlaimFilterChip extends StatelessWidget {
@@ -255,7 +368,7 @@ class KlaimFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? KlaimColors.green : KlaimColors.background,
+      color: selected ? KlaimColors.green : Colors.white,
       shape: StadiumBorder(
         side: BorderSide(
           color: selected ? KlaimColors.green : KlaimColors.border,
@@ -279,15 +392,16 @@ class KlaimFilterChip extends StatelessWidget {
   }
 }
 
-/// Sheet konfirmasi dengan ikon, judul, pesan, dan peringatan merah.
+/// Sheet konfirmasi dengan maskot, judul, pesan, dan (opsional) peringatan merah.
 /// Mengembalikan true bila pengguna menekan tombol konfirmasi.
 Future<bool> showKlaimConfirmSheet(
   BuildContext context, {
   required String title,
   required String message,
-  required String warning,
+  String? warning,
   required String confirmLabel,
   IconData icon = Icons.sentiment_dissatisfied_outlined,
+  String? mascotAsset = kKlaimMascotAsset,
 }) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
@@ -303,6 +417,7 @@ Future<bool> showKlaimConfirmSheet(
       warning: warning,
       confirmLabel: confirmLabel,
       icon: icon,
+      mascotAsset: mascotAsset,
     ),
   );
   return result == true;
@@ -312,16 +427,30 @@ class _KlaimConfirmSheet extends StatelessWidget {
   const _KlaimConfirmSheet({
     required this.title,
     required this.message,
-    required this.warning,
+    this.warning,
     required this.confirmLabel,
     required this.icon,
+    this.mascotAsset,
   });
 
   final String title;
   final String message;
-  final String warning;
+  final String? warning;
   final String confirmLabel;
   final IconData icon;
+  final String? mascotAsset;
+
+  Widget _iconBadge() {
+    return Container(
+      width: 88,
+      height: 88,
+      decoration: BoxDecoration(
+        color: KlaimColors.orange.withValues(alpha: 0.12),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 52, color: KlaimColors.orange),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -340,16 +469,15 @@ class _KlaimConfirmSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            // Ganti dengan maskot: Image.asset('assets/maskot_sedih.png', height: 96)
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: KlaimColors.orange.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 52, color: KlaimColors.orange),
-            ),
+            // Maskot dari Figma; bila aset belum ada, jatuh ke ikon bulat.
+            if (mascotAsset != null)
+              Image.asset(
+                mascotAsset!,
+                height: 112,
+                errorBuilder: (_, _, _) => _iconBadge(),
+              )
+            else
+              _iconBadge(),
             const SizedBox(height: 14),
             Text(
               title,
@@ -361,12 +489,14 @@ class _KlaimConfirmSheet extends StatelessWidget {
               textAlign: TextAlign.center,
               style: KlaimText.bodyM.copyWith(color: KlaimColors.muted),
             ),
-            const SizedBox(height: 10),
-            Text(
-              warning,
-              textAlign: TextAlign.center,
-              style: KlaimText.caption.copyWith(color: KlaimColors.red),
-            ),
+            if (warning != null && warning!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                warning!,
+                textAlign: TextAlign.center,
+                style: KlaimText.caption.copyWith(color: KlaimColors.red),
+              ),
+            ],
             const SizedBox(height: 22),
             Row(
               children: [

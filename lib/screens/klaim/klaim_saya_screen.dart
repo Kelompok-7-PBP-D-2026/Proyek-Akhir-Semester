@@ -9,10 +9,21 @@ import 'klaim_detail_screen.dart';
 import 'klaim_ui.dart';
 
 class KlaimSayaScreen extends StatefulWidget {
-  const KlaimSayaScreen({super.key, this.service});
+  const KlaimSayaScreen({
+    super.key,
+    this.service,
+    this.showBack = false,
+    this.onFindFood,
+  });
 
   /// Untuk pengujian; bawaannya memakai [claimService] bersama.
   final ClaimService? service;
+
+  /// true bila dibuka sebagai rute baru (mis. setelah kirim klaim).
+  final bool showBack;
+
+  /// Pindah ke tab/halaman Makanan (tombol "Cari Makanan").
+  final VoidCallback? onFindFood;
 
   @override
   State<KlaimSayaScreen> createState() => _KlaimSayaScreenState();
@@ -58,6 +69,14 @@ class _KlaimSayaScreenState extends State<KlaimSayaScreen> {
     if (mounted) _refresh();
   }
 
+  void _findFood() {
+    if (widget.onFindFood != null) {
+      widget.onFindFood!();
+    } else if (widget.showBack) {
+      Navigator.of(context).maybePop(); // kembali ke halaman sebelumnya
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -66,21 +85,15 @@ class _KlaimSayaScreenState extends State<KlaimSayaScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            KlaimBrandBar(showBack: widget.showBack),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('RIWAYAT', style: KlaimText.eyebrow),
-                        const SizedBox(height: 4),
-                        Text('KLAIM SAYA', style: KlaimText.displayM),
-                      ],
-                    ),
-                  ),
+                  Text('RIWAYAT', style: KlaimText.eyebrowAccent),
+                  const SizedBox(height: 4),
+                  Text('KLAIM SAYA', style: KlaimText.pageTitle),
                 ],
               ),
             ),
@@ -142,7 +155,13 @@ class _KlaimSayaScreenState extends State<KlaimSayaScreen> {
             child: visible.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    children: const [SizedBox(height: 100), _EmptyClaims()],
+                    children: [
+                      const SizedBox(height: 24),
+                      // Tombol hanya muncul bila pengguna belum punya klaim
+                      // sama sekali. Ganti dengan `_findFood` bila ingin
+                      // tombol juga muncul saat filter kosong.
+                      _EmptyClaims(onFindFood: all.isEmpty ? _findFood : null),
+                    ],
                   )
                 : ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -254,7 +273,10 @@ class _ClaimCard extends StatelessWidget {
 }
 
 class _EmptyClaims extends StatelessWidget {
-  const _EmptyClaims();
+  const _EmptyClaims({this.onFindFood});
+
+  /// Dipanggil saat tombol "Cari Makanan" ditekan. Bila null, tombol disembunyikan.
+  final VoidCallback? onFindFood;
 
   @override
   Widget build(BuildContext context) {
@@ -262,19 +284,46 @@ class _EmptyClaims extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 32),
       child: Column(
         children: [
-          const Icon(
-            Icons.receipt_long_outlined,
-            size: 64,
-            color: KlaimColors.green,
+          Image.asset(
+            'assets/donasi/empty.png',
+            height: 180,
+            fit: BoxFit.contain,
+            // Cadangan bila aset gagal dimuat.
+            errorBuilder: (_, _, _) => const Icon(
+              Icons.receipt_long_outlined,
+              size: 50,
+              color: KlaimColors.green,
+            ),
           ),
-          const SizedBox(height: 16),
-          Text('Belum ada klaim.', style: KlaimText.bodyStrong),
+          const SizedBox(height: 20),
+          Text(
+            'Belum ada klaim',
+            textAlign: TextAlign.center,
+            style: KlaimText.displayS,
+          ),
           const SizedBox(height: 8),
           Text(
             'Klaim makanan dari halaman Makanan, lalu pantau di sini.',
             textAlign: TextAlign.center,
             style: KlaimText.bodyM.copyWith(color: KlaimColors.muted),
           ),
+          if (onFindFood != null) ...[
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: onFindFood,
+              style: FilledButton.styleFrom(
+                backgroundColor: KlaimColors.orange,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(KlaimRadius.control),
+                ),
+                textStyle: KlaimText.button,
+              ),
+              child: const Text('Cari Makanan'),
+            ),
+          ],
         ],
       ),
     );
