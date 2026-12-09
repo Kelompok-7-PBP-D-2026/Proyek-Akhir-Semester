@@ -72,8 +72,13 @@ Pratinjau landing mobile dari hasil render widget Flutter:
 
 ## Tautan APK
 
-**Status: APK final belum diterbitkan.** Tautan unduh akan ditambahkan setelah
-build GitHub Actions, pengujian APK Android, dan penerbitan GitHub Release selesai.
+**[Unduh APK MBG Mobile v1.0.0](https://github.com/Kelompok-7-PBP-D-2026/Proyek-Akhir-Semester/releases/download/v1.0.0/MBG-Mobile.apk)**
+
+[Halaman release](https://github.com/Kelompok-7-PBP-D-2026/Proyek-Akhir-Semester/releases/tag/v1.0.0)
+memuat APK, checksum SHA-256, dan informasi build. Versi APK **1.0.0+1002**,
+minimum **Android 7.0 (API 24)**, dibangun melalui
+[GitHub Actions](https://github.com/Kelompok-7-PBP-D-2026/Proyek-Akhir-Semester/actions/runs/48288483972)
+dari commit `58200af`.
 
 Alur build, konfigurasi signing, dan pembaruan versi tersedia di
 [panduan rilis Android](docs/ANDROID_RELEASE.md). Artifact Actions untuk pengujian
