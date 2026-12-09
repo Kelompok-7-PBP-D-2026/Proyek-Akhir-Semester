@@ -78,7 +78,7 @@ void main() {
   testWidgets('menampilkan keadaan kosong', (tester) async {
     await pumpApp(tester, KlaimSayaScreen(service: FakeKlaimServer().service));
 
-    expect(find.text('Belum ada klaim.'), findsOneWidget);
+    expect(find.text('Belum ada klaim'), findsOneWidget);
   });
 
   testWidgets('menampilkan pesan masuk dulu, lalu pulih saat coba lagi', (
@@ -142,4 +142,33 @@ void main() {
       expect(find.text('Dibatalkan (2)'), findsOneWidget);
     },
   );
+
+  testWidgets('tombol Cari Makanan muncul saat kosong dan memanggil callback', (
+    tester,
+  ) async {
+    var tapped = false;
+    await pumpApp(
+      tester,
+      KlaimSayaScreen(
+        service: FakeKlaimServer().service,
+        onFindFood: () => tapped = true,
+      ),
+    );
+
+    expect(find.text('Cari Makanan'), findsOneWidget);
+    await tester.tap(find.text('Cari Makanan'));
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('tombol Cari Makanan tidak muncul bila sudah ada klaim', (
+    tester,
+  ) async {
+    final server = serverWithClaims();
+    await pumpApp(
+      tester,
+      KlaimSayaScreen(service: server.service, onFindFood: () {}),
+    );
+
+    expect(find.text('Cari Makanan'), findsNothing);
+  });
 }

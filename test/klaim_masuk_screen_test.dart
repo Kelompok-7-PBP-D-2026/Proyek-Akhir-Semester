@@ -193,7 +193,7 @@ void main() {
       KlaimMasukScreen(service: FakeKlaimServer(role: 'donor').service),
     );
 
-    expect(find.text('Belum ada klaim masuk.'), findsOneWidget);
+    expect(find.text('Belum ada klaim masuk'), findsOneWidget);
   });
 
   testWidgets('menampilkan pesan bila belum login sebagai donor', (
