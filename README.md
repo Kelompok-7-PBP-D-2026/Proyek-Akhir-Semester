@@ -228,25 +228,25 @@ direview anggota lain sebelum merge.
 
 ## AI Disclosure
 
-Pengerjaan Donasi dan perubahan bersama menggunakan **OpenAI Codex** untuk
-membantu analisis rubrik, menyusun kode dan pengujian, menjelaskan alur saat
-persiapan live coding, serta meninjau integrasi API dan antarmuka.
+Pengembangan proyek ini memanfaatkan bantuan AI, untuk
+membantu memahami kebutuhan, menyusun dan merevisi kode, menelusuri error,
+menyiapkan pengujian, serta menulis dokumentasi. Tingkat pemanfaatannya dapat
+berbeda antaranggota; pernyataan ini tidak berarti setiap anggota menggunakan
+alat yang sama pada seluruh pekerjaannya.
 
-Strategi prompt mencantumkan batas kepemilikan modul, kontrak API, referensi
-Figma/screenshot, kasus gagal, dan pemeriksaan yang harus dilakukan. Perubahan
-ditinjau per bagian sebelum dijadikan commit. Catatan ini menjelaskan penggunaan
-yang tercatat pada Donasi/area bersama; tidak mengatasnamakan penggunaan AI oleh
-PIC modul lain.
+Prompt disusun dengan menyertakan tujuan fitur, konteks kode, kontrak API,
+referensi desain, dan batasan perubahan. Hasil bantuan AI diperiksa kembali
+melalui pembacaan kode, pengujian otomatis, serta pemeriksaan antarmuka dan
+transaksi dengan backend. Implementasi dan keputusan akhir tetap menjadi
+tanggung jawab tim.
 
-Keterbatasan AI dan koreksi selama pengembangan:
-
-| Keterbatasan | Koreksi dan pemeriksaan |
-| --- | --- |
-| Asumsi format respons dapat berbeda dari API yang benar-benar dideploy. | Cocokkan parsing dengan serializer/endpoint DRF dan uji respons sukses maupun gagal; hindari fallback ke data buatan. |
-| Hasil UI awal dapat berbeda dalam font, posisi tombol, atau ilustrasi terpotong. | Bandingkan hasil render dengan Figma/screenshot dan revisi layout; ketika akses Figma tidak tersedia, jelaskan batas verifikasinya. |
-| Tampilan tombol tidak menjamin keamanan hak akses. | Periksa izin pemilik di backend dan respons penolakan saat akun lain mencoba mengubah/menghapus data. |
-| Menjumlahkan snapshot laporan yang periodenya tumpang tindih menghasilkan angka ganda. | Beranda semua role memakai endpoint ringkasan agregat tahun berjalan, bukan penjumlahan daftar laporan. |
-| Tes otomatis tidak membuktikan seluruh perilaku perangkat dan server produksi. | Lakukan pemeriksaan Android/PWS; nyatakan alur yang belum diuji, terutama sesudah perubahan backend atau build APK baru. |
+AI memiliki keterbatasan dalam memahami konteks aplikasi, ketepatan asumsi,
+kesesuaian desain, dan cakupan pengujian. Selama pengembangan, hasil awal yang
+belum sesuai ditinjau dan dikoreksi, antara lain dengan menyesuaikan parsing
+terhadap respons API aktual, memperbaiki layout berdasarkan referensi visual,
+dan memeriksa kembali hak akses serta perubahan data di server. Kelulusan tes
+otomatis tidak dianggap sebagai bukti bahwa seluruh perilaku aplikasi telah
+teruji pada setiap perangkat.
 
 ## Video Promosi (Bonus)
 
