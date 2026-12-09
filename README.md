@@ -226,28 +226,6 @@ Kelulusan unit/widget test tidak menggantikan pengujian jaringan dari APK final.
 Branch fitur memakai Conventional Commits; perubahan digabung melalui PR dan
 direview anggota lain sebelum merge.
 
-## AI Disclosure
-
-Pengerjaan Donasi dan perubahan bersama menggunakan **OpenAI Codex** untuk
-membantu analisis rubrik, menyusun kode dan pengujian, menjelaskan alur saat
-persiapan live coding, serta meninjau integrasi API dan antarmuka.
-
-Strategi prompt mencantumkan batas kepemilikan modul, kontrak API, referensi
-Figma/screenshot, kasus gagal, dan pemeriksaan yang harus dilakukan. Perubahan
-ditinjau per bagian sebelum dijadikan commit. Catatan ini menjelaskan penggunaan
-yang tercatat pada Donasi/area bersama; tidak mengatasnamakan penggunaan AI oleh
-PIC modul lain.
-
-Keterbatasan AI dan koreksi selama pengembangan:
-
-| Keterbatasan | Koreksi dan pemeriksaan |
-| --- | --- |
-| Asumsi format respons dapat berbeda dari API yang benar-benar dideploy. | Cocokkan parsing dengan serializer/endpoint DRF dan uji respons sukses maupun gagal; hindari fallback ke data buatan. |
-| Hasil UI awal dapat berbeda dalam font, posisi tombol, atau ilustrasi terpotong. | Bandingkan hasil render dengan Figma/screenshot dan revisi layout; ketika akses Figma tidak tersedia, jelaskan batas verifikasinya. |
-| Tampilan tombol tidak menjamin keamanan hak akses. | Periksa izin pemilik di backend dan respons penolakan saat akun lain mencoba mengubah/menghapus data. |
-| Menjumlahkan snapshot laporan yang periodenya tumpang tindih menghasilkan angka ganda. | Beranda semua role memakai endpoint ringkasan agregat tahun berjalan, bukan penjumlahan daftar laporan. |
-| Tes otomatis tidak membuktikan seluruh perilaku perangkat dan server produksi. | Lakukan pemeriksaan Android/PWS; nyatakan alur yang belum diuji, terutama sesudah perubahan backend atau build APK baru. |
-
 ## Video Promosi (Bonus)
 
 Tautan belum ditambahkan. Jika dibuat, satu video memperkenalkan aplikasi mobile
