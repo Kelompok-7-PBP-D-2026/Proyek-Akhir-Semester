@@ -115,7 +115,7 @@ class _MainNavigationState extends State<MainNavigation> {
           ? <Widget>[
               AdminHomeScreen(session: session, onNavigate: openTab),
               const VenueScreen(),
-              const LaporanScreen(),
+              LaporanScreen(session: session),
               DonorListScreen(session: session),
               ProfilScreen(session: session),
             ]
