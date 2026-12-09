@@ -94,8 +94,7 @@ class _KlaimMasukScreenState extends State<KlaimMasukScreen> {
       context,
       title: 'Hapus klaim ini?',
       message:
-          'Klaim “${claim.foodName}” dari ${claim.recipientName} akan dihapus dari daftar.',
-      warning: 'Klaim yang dihapus tidak bisa dikembalikan.',
+          '“${claim.foodName}” akan hilang dari daftar dan tidak bisa dikembalikan.',
       confirmLabel: 'Ya, hapus',
       icon: Icons.delete_outline,
     );
@@ -120,14 +119,15 @@ class _KlaimMasukScreenState extends State<KlaimMasukScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const KlaimBrandBar(),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('DONOR', style: KlaimText.eyebrow),
+                  Text('DONOR', style: KlaimText.eyebrowAccent),
                   const SizedBox(height: 4),
-                  Text('KLAIM MASUK', style: KlaimText.displayM),
+                  Text('KLAIM MASUK', style: KlaimText.pageTitle),
                 ],
               ),
             ),
@@ -714,12 +714,26 @@ class _EmptyIncoming extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
       child: Column(
         children: [
-          const Icon(Icons.inbox_outlined, size: 64, color: KlaimColors.green),
-          const SizedBox(height: 16),
-          Text('Belum ada klaim masuk.', style: KlaimText.bodyStrong),
+          Image.asset(
+            'assets/donasi/image.png',
+            height: 180,
+            fit: BoxFit.contain,
+            // Cadangan bila aset gagal dimuat.
+            errorBuilder: (_, _, _) => const Icon(
+              Icons.inbox_outlined,
+              size: 64,
+              color: KlaimColors.green,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Belum ada klaim masuk',
+            textAlign: TextAlign.center,
+            style: KlaimText.displayS,
+          ),
           const SizedBox(height: 8),
           Text(
             'Klaim atas donasimu akan muncul di sini.',

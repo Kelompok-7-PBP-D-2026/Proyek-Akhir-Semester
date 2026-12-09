@@ -7,6 +7,7 @@ import '../venue/venue_geo.dart';
 import '../venue/venue_location.dart';
 import 'claim_service.dart';
 import 'klaim.dart';
+import 'klaim_saya_screen.dart';
 import 'klaim_ui.dart';
 
 /// Form untuk mengklaim satu donasi.
@@ -82,7 +83,14 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         klaimSnackBar('Klaim terkirim. Tunjukkan kode ambil saat datang.'),
       );
-      Navigator.of(context).pop(claim);
+      // Setelah klaim terkirim, tampilkan Klaim Saya (bukan kembali ke Donasi).
+      // `result` tetap mengirim Claim ke halaman pemanggil.
+      Navigator.of(context).pushReplacement<void, Claim>(
+        MaterialPageRoute(
+          builder: (_) => KlaimSayaScreen(service: _service, showBack: true),
+        ),
+        result: claim,
+      );
     } on ClaimApiException catch (e) {
       _showError(e.message);
     } catch (_) {
@@ -145,9 +153,9 @@ class _KlaimFormScreenState extends State<KlaimFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
             children: [
-              Text('CARI MAKANAN › KLAIM', style: KlaimText.eyebrow),
+              Text('CARI MAKANAN › KLAIM', style: KlaimText.eyebrowAccent),
               const SizedBox(height: 4),
-              Text('KLAIM MAKANAN', style: KlaimText.displayM),
+              Text('KLAIM MAKANAN', style: KlaimText.pageTitle),
               const SizedBox(height: 16),
               _FoodCard(info: info, deadlineText: deadlineText),
               const SizedBox(height: 16),

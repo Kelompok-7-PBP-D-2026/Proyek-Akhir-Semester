@@ -56,8 +56,8 @@ class _KlaimDetailScreenState extends State<KlaimDetailScreen> {
       context,
       title: 'Batalkan klaim ini?',
       message:
-          '“${claim.foodName}” akan dibatalkan dan porsinya dikembalikan ke donasi.',
-      warning: 'Klaim yang dibatalkan tidak bisa dipulihkan.',
+          '“${claim.foodName}” akan dibatalkan dan porsinya dikembalikan ke donasi. '
+          'Klaim yang dibatalkan tidak bisa dipulihkan.',
       confirmLabel: 'Ya, batalkan',
     );
     if (!confirmed || !mounted) return;
