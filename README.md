@@ -226,6 +226,28 @@ Kelulusan unit/widget test tidak menggantikan pengujian jaringan dari APK final.
 Branch fitur memakai Conventional Commits; perubahan digabung melalui PR dan
 direview anggota lain sebelum merge.
 
+## AI Disclosure
+
+Pengembangan proyek ini memanfaatkan bantuan AI, termasuk **OpenAI Codex**, untuk
+membantu memahami kebutuhan, menyusun dan merevisi kode, menelusuri error,
+menyiapkan pengujian, serta menulis dokumentasi. Tingkat pemanfaatannya dapat
+berbeda antaranggota; pernyataan ini tidak berarti setiap anggota menggunakan
+alat yang sama pada seluruh pekerjaannya.
+
+Prompt disusun dengan menyertakan tujuan fitur, konteks kode, kontrak API,
+referensi desain, dan batasan perubahan. Hasil bantuan AI diperiksa kembali
+melalui pembacaan kode, pengujian otomatis, serta pemeriksaan antarmuka dan
+transaksi dengan backend. Implementasi dan keputusan akhir tetap menjadi
+tanggung jawab tim.
+
+AI memiliki keterbatasan dalam memahami konteks aplikasi, ketepatan asumsi,
+kesesuaian desain, dan cakupan pengujian. Selama pengembangan, hasil awal yang
+belum sesuai ditinjau dan dikoreksi, antara lain dengan menyesuaikan parsing
+terhadap respons API aktual, memperbaiki layout berdasarkan referensi visual,
+dan memeriksa kembali hak akses serta perubahan data di server. Kelulusan tes
+otomatis tidak dianggap sebagai bukti bahwa seluruh perilaku aplikasi telah
+teruji pada setiap perangkat.
+
 ## Video Promosi (Bonus)
 
 Tautan belum ditambahkan. Jika dibuat, satu video memperkenalkan aplikasi mobile
